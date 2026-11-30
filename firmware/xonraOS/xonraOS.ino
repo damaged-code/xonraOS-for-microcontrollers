@@ -2,8 +2,8 @@
 //
 // Wiring:
 //   OLED   VCC -> 3V3, GND -> GND, SCL -> D1, SDA -> D2
-//   Button D7 (main): one leg -> D7, diagonally opposite leg -> GND
-//   Button D6 (second): one leg -> D6, diagonally opposite leg -> GND
+//   Button D3 (main): one leg -> D3, diagonally opposite leg -> GND
+//   Button D4 (second): one leg -> D4, diagonally opposite leg -> GND
 //
 // Home screen apps: Clock, Jump, Snake, Store (empty for now), Settings.
 // Controls (main button D7):
@@ -34,8 +34,8 @@ extern "C" {
 #include "secrets.h"
 
 // Firmware build number. Raise it for every release you publish (see tools/release-firmware.js).
-const int FW_VERSION = 9;
-const char* FW_VERSION_LABEL = "V2.0.7";
+const int FW_VERSION = 10;
+const char* FW_VERSION_LABEL = "V2.0.8";
 
 // STORE_URL (the app server that serves manifest.txt and apps/<id>.js) comes from secrets.h.
 
@@ -46,9 +46,9 @@ const int SCREEN_WIDTH = 128;
 const int SCREEN_HEIGHT = 64;
 const int FRAME_BYTES = SCREEN_WIDTH * SCREEN_HEIGHT / 8;
 const uint8_t OLED_ADDR = 0x3C;
-const int BUTTON_PIN = D7;  // main button
-const int HOME_BTN = D6;    // second button (see Settings > D6 button)
-const int BUZZER_PIN = D8;  // buzzer: + to D8, - to GND (D8 must be low at boot, which a buzzer to GND is)
+const int BUTTON_PIN = D3;  // main button (GPIO0: do not hold at reset or the board enters flash mode)
+const int HOME_BTN = D4;    // second button (GPIO2, see Settings > D6 button; do not hold at reset)
+const int BUZZER_PIN = D7;  // buzzer: + to D7, - to GND
 
 const unsigned long DEBOUNCE_MS = 30;
 const unsigned long LONG_PRESS_MS = 600;
@@ -61,9 +61,9 @@ Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
 // ---------- Saved settings ----------
 struct Prefs {
   uint32_t magic;
-  uint8_t use24, bright, secs, anim, ctrl, sound;  // ctrl: D6 button 0 off, 1 Home, 2 Back
+  uint8_t use24, bright, secs, anim, ctrl, sound, water;  // ctrl: D6 button 0 off, 1 Home, 2 Back; water: water alert on/off
 };
-const uint32_t PREFS_MAGIC = 0xC10C0006;
+const uint32_t PREFS_MAGIC = 0xC10C0007;
 const char* CTRL_NAMES[3] = { "Off", "Home", "Back" };
 Prefs prefs;
 
@@ -128,7 +128,7 @@ void loadPrefs() {
   EEPROM.begin(256);
   EEPROM.get(0, prefs);
   if (prefs.magic != PREFS_MAGIC) {
-    prefs = { PREFS_MAGIC, 0, 2, 1, 1, 2, 1 };  // 12h, high, seconds on, animations on, D6 = Back, sound on
+    prefs = { PREFS_MAGIC, 0, 2, 1, 1, 2, 1, 0 };  // 12h, high, seconds on, animations on, D6 = Back, sound on
     savePrefs();
   }
   HiScore h;
@@ -161,7 +161,7 @@ const int HOME_BUILTIN = 5;           // Clock, Jump, Snake, Store, Settings
 int homeSel = 0;                       // tile on Home (built-ins: app = homeSel + 1)
 
 // Settings app
-const int SET_N = 9;  // Includes Storage/Memory after Firmware
+const int SET_N = 10;  // Includes Storage/Memory and Water alert after Firmware
 int setCursor = 0;
 float setScroll = 0, setBar = 0;  // animated list scroll and highlight positions in pixels
 bool inNet = false;   // inside Settings > Wi-Fi setup
@@ -1394,7 +1394,7 @@ void drawMemory() {
   centerText("Tap back Hold refresh", 56, 1);
 }
 
-const char* settingLabel[SET_N] = { "Time format", "Brightness", "Seconds", "Animations", "D6 button", "Sound", "Wi-Fi setup", "Firmware", "Storage/Memory" };
+const char* settingLabel[SET_N] = { "Time format", "Brightness", "Seconds", "Animations", "D6 button", "Sound", "Wi-Fi setup", "Firmware", "Storage/Memory", "Water alert" };
 const char* settingValue(int i) {
   switch (i) {
     case 0: return prefs.use24 ? "24h" : "12h";
@@ -1404,6 +1404,7 @@ const char* settingValue(int i) {
     case 4: return CTRL_NAMES[prefs.ctrl % 3];
     case 5: return prefs.sound ? "On" : "Off";
     case 7: return FW_VERSION_LABEL;
+    case 9: return prefs.water ? "On" : "Off";
     default: return ">";
   }
 }
@@ -1418,6 +1419,7 @@ void settingsActivate() {
     case 5: prefs.sound = !prefs.sound; if (prefs.sound) sfx(1000, 60); break;
     case 7: fwOpen(); return;
     case 8: memoryOpen(); return;
+    case 9: prefs.water = !prefs.water; break;
     default:
       inNet = true;
       netState = N_MENU;
@@ -1548,8 +1550,11 @@ void drawHome() {
   centerText("Tap=next Hold=open", 56, 1);
 }
 
+extern bool waterAlarm;
+void drawWaterAlarm();
 void drawFrame() {
   display.clearDisplay();
+  if (waterAlarm) { drawWaterAlarm(); return; }
   display.setTextColor(SSD1306_WHITE);
   if (app == APP_HOME) { drawHome(); return; }
   if (app == APP_GAME) { drawGame(); return; }
@@ -1725,6 +1730,74 @@ void extraPress() {
   }
 }
 
+// ---------- Water alert ----------
+// Watches the water level sensor on A0 in the background (when Settings > Water alert is On)
+// and shows a warning with beeps above WATER_ALERT_PCT. Skipped while the Water Level app is
+// open, because that app reads the sensor itself. Any button press silences it for a minute.
+const int WATER_ALERT_PCT = 70;
+const unsigned long WATER_SNOOZE_MS = 60000;
+bool waterAlarm = false, waterHold = false;
+int waterAvg = -1, waterOver = 0, waterPct = 0, waterFullVal = 600;
+unsigned long waterNext = 0, waterSnooze = 0, waterBeepAt = 0, waterFullAt = 0;
+
+int waterFull() {  // "full" reading calibrated in the Water Level app (held there), else 600
+  if (waterFullAt == 0 || millis() - waterFullAt > 5000) {
+    waterFullAt = millis();
+    waterFullVal = 600;
+    File f = LittleFS.open("/d_waterlevel.txt", "r");
+    if (f) {
+      char b[12];
+      size_t n = f.readBytes(b, 11);
+      b[n] = 0;
+      f.close();
+      int v = atoi(b);
+      if (v >= 50) waterFullVal = v;
+    }
+  }
+  return waterFullVal;
+}
+
+void updateWater() {
+  if (!prefs.water) { waterAlarm = false; waterAvg = -1; waterOver = 0; return; }
+  unsigned long now = millis();
+  if (waterAlarm) {
+    if (now >= waterBeepAt) {  // beeps even when Sound is off: this is a hardware safety warning
+      waterBeepAt = now + 450;
+      tone(BUZZER_PIN, 2000, 180);
+    }
+    return;
+  }
+  if (now < waterNext) return;
+  waterNext = now + 500;
+  bool inWaterApp = (app == APP_SCRIPT && strcmp(instId[scriptIdx], "waterlevel") == 0);
+  if (inWaterApp || fwState == FW_BUSY) { waterAvg = -1; waterOver = 0; return; }
+  int v = analogRead(A0);
+  waterAvg = (waterAvg < 0) ? v : (waterAvg * 3 + v) / 4;
+  waterPct = waterAvg * 100 / waterFull();
+  if (waterPct > 100) waterPct = 100;
+  if (waterPct >= WATER_ALERT_PCT) waterOver++;
+  else waterOver = 0;
+  if (waterOver >= 3 && now >= waterSnooze) {  // three readings in a row (1.5 s)
+    waterAlarm = true;
+    waterHold = true;  // ignore a button that is already down
+    waterBeepAt = 0;
+  }
+}
+
+void drawWaterAlarm() {
+  bool on = (millis() / 400) % 2;
+  if (on) display.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, SSD1306_WHITE);
+  display.setTextColor(on ? SSD1306_BLACK : SSD1306_WHITE);
+  centerText("WARNING!", 2, 2);
+  centerText("Water detected", 22, 1);
+  centerText("Can damage hardware", 32, 1);
+  char b[16];
+  snprintf(b, sizeof(b), "Level %d%%", waterPct);
+  centerText(b, 43, 1);
+  centerText("Press a button", 55, 1);
+  display.setTextColor(SSD1306_WHITE);
+}
+
 void readExtraButton() {
   static bool prev = false;
   static unsigned long t0 = 0;
@@ -1734,6 +1807,23 @@ void readExtraButton() {
 }
 
 void readButton() {
+  if (waterAlarm || waterHold) {  // the warning takes the buttons until they are released
+    bool down = (digitalRead(BUTTON_PIN) == LOW || digitalRead(HOME_BTN) == LOW);
+    if (waterAlarm && down) {
+      waterAlarm = false;
+      waterHold = true;
+      waterSnooze = millis() + WATER_SNOOZE_MS;
+      waterOver = 0;
+      waterAvg = -1;
+      noTone(BUZZER_PIN);
+      digitalWrite(BUZZER_PIN, LOW);
+    } else if (!down) {
+      waterHold = false;
+    }
+    lastReading = false;
+    pressed = false;
+    return;
+  }
   readExtraButton();
   bool reading = (digitalRead(BUTTON_PIN) == LOW);
   if (reading != lastReading) {
@@ -1830,6 +1920,7 @@ void loop() {
   updateNet();
   updateStore();
   updateFw();
+  updateWater();
   if (scriptExitReq) { scriptExitReq = false; goHome(); }
 
   if (millis() - lastDraw < FRAME_MS) return;
