@@ -3,6 +3,7 @@ stopwatch|Stopwatch|4|Tools
 notes|Notes|6|Tools
 calculator|Calculator|6|Tools
 knobtest|Knob Test|2|Tools
+waterlevel|Water Level|1|Tools
 bounce|Bounce|3|Games
 dice|Dice|1|Games
 reaction|Reaction|1|Games
