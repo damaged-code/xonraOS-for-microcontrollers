@@ -1,3 +1,4 @@
+testtouch|TouchTest|1|Tools
 counter|Counter|3|Tools
 stopwatch|Stopwatch|4|Tools
 notes|Notes|6|Tools

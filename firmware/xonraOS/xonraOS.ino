@@ -23,7 +23,11 @@
 #include <math.h>
 #include <Wire.h>
 #include <Adafruit_GFX.h>
+#ifdef XONRA_TFT
+#include "tft_display.h"  // colour touchscreen build (see that file for the wiring)
+#else
 #include <Adafruit_SSD1306.h>
+#endif
 #include <LittleFS.h>
 #include <ESP8266HTTPClient.h>
 #include <ESP8266httpUpdate.h>
@@ -46,9 +50,15 @@ const int SCREEN_WIDTH = 128;
 const int SCREEN_HEIGHT = 64;
 const int FRAME_BYTES = SCREEN_WIDTH * SCREEN_HEIGHT / 8;
 const uint8_t OLED_ADDR = 0x3C;
+#ifdef XONRA_TFT
+const int BUTTON_PIN = D3;  // main button (optional: the NEXT touch button does the same)
+const int HOME_BTN = -1;    // no second button: BACK / SELECT / HOME are touch buttons
+const int BUZZER_PIN = D4;  // buzzer: + to D4, - to GND
+#else
 const int BUTTON_PIN = D3;  // main button (GPIO0: do not hold at reset or the board enters flash mode)
 const int HOME_BTN = D4;    // second button (GPIO2, see Settings > D6 button; do not hold at reset)
 const int BUZZER_PIN = D7;  // buzzer: + to D7, - to GND
+#endif
 
 const unsigned long DEBOUNCE_MS = 30;
 const unsigned long LONG_PRESS_MS = 600;
@@ -56,7 +66,11 @@ const unsigned long HOME_PRESS_MS = 1500;  // hold this long to go back to Home
 const unsigned long FRAME_MS = 40;         // 25 frames per second
 const unsigned long TRANS_MS = 280;        // slide transition length
 
+#ifdef XONRA_TFT
+TftDisplay display;
+#else
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
+#endif
 
 // ---------- Saved settings ----------
 struct Prefs {
@@ -139,8 +153,12 @@ void loadPrefs() {
 }
 
 void applyBrightness() {
+#ifdef XONRA_TFT
+  display.setContrast(BRIGHT_LEVELS[prefs.bright % 3]);
+#else
   display.ssd1306_command(SSD1306_SETCONTRAST);
   display.ssd1306_command(BRIGHT_LEVELS[prefs.bright % 3]);
+#endif
 }
 
 // ---------- State ----------
@@ -653,7 +671,11 @@ void drawStore() {
     }
     display.setTextColor(SSD1306_WHITE);
     char footer[22];
+#ifdef XONRA_TFT
+    snprintf(footer, sizeof(footer), "Tap:open         %d/%d", stSel / 4 + 1, (n + 3) / 4);
+#else
     snprintf(footer, sizeof(footer), "Hold:open        %d/%d", stSel / 4 + 1, (n + 3) / 4);
+#endif
     storeText(footer, 0, 55, 21);
   } else {
     int idx = findInstalled(stId[stCur]);
@@ -698,7 +720,11 @@ void drawStore() {
       display.drawLine(x, 57, x + 2, 57, SSD1306_WHITE);
       display.drawLine(x + 2, 57, x + 3, 55, SSD1306_WHITE);
     }
+#ifdef XONRA_TFT
+    String hint = String("Tap:") + action;
+#else
     String hint = String("Hold:") + action;
+#endif
     storeText(hint.c_str(), 128 - hint.length() * 6, 55, 15);
   }
   if (stMsg.length() && millis() - stMsgAt < 2500) {
@@ -1078,7 +1104,11 @@ void drawSnake() {
     display.drawRect(8, 12, 112, 44, SSD1306_WHITE);
     if (snState == G_IDLE) {
       centerText("SNAKE", 18, 2);
+#ifdef XONRA_TFT
+      centerText((millis() / 2500) % 2 == 0 ? "Tap:right Swipe:left" : "Hold long: Home", 38, 1);
+#else
       centerText((millis() / 2500) % 2 == 0 ? "Tap = turn right" : "Hold long: Home", 38, 1);
+#endif
     } else {
       centerText("GAME OVER", 16, 2);
       snprintf(b, sizeof(b), "Score %d", snScore);
@@ -1247,8 +1277,13 @@ void drawNet() {
   char b[24];
   if (netState == N_MENU) {
     display.print("Wi-Fi setup");
+#ifdef XONRA_TFT
+    display.setCursor(92, 0);
+    display.print("Tap=OK");
+#else
     display.setCursor(86, 0);
     display.print("Hold=OK");
+#endif
     strlcpy(b, curSsid, 22);
     display.setCursor(0, 10);
     display.print(b);
@@ -1437,7 +1472,11 @@ void drawSettings() {
   display.setCursor(0, 0);
   display.print("Settings");
   display.setCursor(62, 0);
+#ifdef XONRA_TFT
+  display.print("Tap=change");
+#else
   display.print("Hold=change");
+#endif
   int top = setCursor > 4 ? setCursor - 4 : 0;  // 5 rows visible, the list scrolls smoothly
   setScroll = smoothTo(setScroll, top * 10);
   setBar = smoothTo(setBar, setCursor * 10);
@@ -1458,7 +1497,11 @@ void drawSettings() {
   display.setCursor(0, 0);
   display.print("Settings");
   display.setCursor(62, 0);
+#ifdef XONRA_TFT
+  display.print("Tap=change");
+#else
   display.print("Hold=change");
+#endif
 }
 
 // ---------- Home screen (2 x 2 tiles, pages of 4) ----------
@@ -1547,7 +1590,11 @@ void drawHome() {
   snprintf(cnt, sizeof(cnt), "%d/%d", homeSel + 1, HOME_N);
   display.setCursor(SCREEN_WIDTH - strlen(cnt) * 6, 0);
   display.print(cnt);
+#ifdef XONRA_TFT
+  centerText("Tap open Swipe scroll", 56, 1);
+#else
   centerText("Tap=next Hold=open", 56, 1);
+#endif
 }
 
 extern bool waterAlarm;
@@ -1703,9 +1750,7 @@ void onHomePress() {
 }
 
 // Second button (D6). Off / Home (always goes Home) / Back (previous, left, jump)
-void extraPress() {
-  if (prefs.ctrl == 0 || transActive) return;
-  if (prefs.ctrl == 1) { goHome(); return; }
+void prevAction() {
   switch (app) {
     case APP_HOME: homeSel = (homeSel + HOME_N - 1) % HOME_N; break;
     case APP_GAME: gameTap(); break;
@@ -1729,6 +1774,130 @@ void extraPress() {
     default: goHome(); break;
   }
 }
+
+void extraPress() {
+  if (prefs.ctrl == 0 || transActive) return;
+  if (prefs.ctrl == 1) { goHome(); return; }
+  prevAction();
+}
+
+#ifdef XONRA_TFT
+// ---------- Touch gestures (colour touchscreen build) ----------
+// Home / Settings / Store: tap an item to open it, swipe up = next, swipe down = previous (a
+// vertical drag keeps scrolling), swipe right = back, hold 0.6 s = select the current item,
+// hold 1.5 s or tap the bottom band = Home.
+// Jump / Snake / Store apps: any touch acts as the main button (tap, hold, long hold = Home) and a
+// swipe left is the second button.
+bool usesMainButton() { return app == APP_GAME || app == APP_SNAKE || app == APP_SCRIPT; }
+bool touchSwiped = false;  // this touch ended as a swipe, so a script app must not also get tap()
+
+void touchBack() {  // go up one level
+  if (app == APP_STORE && storeBack()) return;
+  if (app == APP_SETTINGS) {
+    if (inMemory) { inMemory = false; return; }
+    if (inFw) { if (fwState != FW_BUSY) inFw = false; return; }
+    if (inNet) { netCancel(); return; }
+  }
+  goHome();
+}
+
+// Which item is under a tap? Returns -1 when none. Uses the same layout as the draw code.
+int homeTileAt(int ox, int oy) {
+  if (oy < 9 || oy > 55) return -1;
+  int row = (oy - 9 + (int)homeScroll) / 24;
+  int cx = ox - 4, col = cx / 62;
+  if (cx < 0 || col > 1 || cx % 62 >= 58) return -1;
+  if (oy - 9 + (int)homeScroll - row * 24 >= 22) return -1;  // gap between the 22 px tiles
+  int i = row * 2 + col;
+  return i < HOME_N ? i : -1;
+}
+int settingRowAt(int oy) {
+  if (oy < 10 || oy > 63) return -1;
+  int i = (oy - 10 + (int)setScroll) / 10;
+  return i < SET_N ? i : -1;
+}
+int netRowAt(int oy) {  // the four Wi-Fi setup menu rows drawn at y = 29 + i * 9
+  if (oy < 29) return -1;
+  int i = (oy - 29) / 9;
+  return i < 4 ? i : -1;
+}
+
+// Store: tap a category/app tile to open it. On the app page tap get/update/remove (or the bottom
+// hint) to act, tap anywhere else to go back one level.
+void storeTap(int gx, int gy) {
+  if (stState == ST_ERR) { storeOpen(); return; }
+  if (stState != ST_LIST || !stN) return;
+  if (stLevel == SL_DETAIL) {
+    int idx = findInstalled(stId[stCur]);
+    const char* action = idx < 0 ? "get" : (strcmp(instVer[idx], stVer[stCur]) == 0 ? "remove" : "update");
+    int w = strlen(action) * 6 + 6;
+    bool onButton = (gy >= 12 && gy <= 25 && gx >= 128 - w);
+    bool onHint = (gy >= 53 && gx >= 128 - (strlen(action) + 4) * 6);
+    if (onButton || onHint) storeSelect();
+    else storeBack();
+    return;
+  }
+  if (gy < 14 || gy > 50) return;
+  int r = (gy - 14) / 19;
+  if (r > 1 || gy - 14 - r * 19 >= 17) return;  // gap between the 17 px tile rows
+  int c;
+  if (gx < 63) c = 0;
+  else if (gx >= 65) c = 1;
+  else return;  // 2 px gap between the tile columns
+  int first = (stSel / 4) * 4;
+  int i = first + r * 2 + c;
+  if (i < storeChoices()) { stSel = i; storeSelect(); }
+}
+
+void handleGesture(int g, int gx, int gy) {
+  if (transActive) return;
+  if (g == TG_TAP && gy >= 64) { goHome(); return; }  // the band under the picture is a Home button
+  if (g == TG_SWIPE_UP && gy >= 64) { goHome(); return; }
+  if (usesMainButton()) {  // taps and holds already arrive through the main-button path
+    if (g == TG_SWIPE_LEFT) {
+      touchSwiped = true;  // do not also send tap() when the finger lifts
+      prevAction();
+    } else if (g != TG_TAP && g != TG_HOLD && g != TG_HOMEHOLD) {
+      touchSwiped = true;  // drags are not taps
+    }
+    return;
+  }
+  switch (g) {
+    case TG_TAP:
+      if (app == APP_HOME) {
+        int i = homeTileAt(gx, gy);
+        if (i >= 0) { homeSel = i; openHomeSel(); }
+      } else if (app == APP_STORE) {
+        storeTap(gx, gy);
+      } else if (app == APP_SETTINGS) {
+        if (inMemory) {
+          inMemory = false;  // tap = back
+        } else if (inFw) {
+          if (fwState != FW_BUSY) inFw = false;  // tap = back (hold installs / checks again)
+        } else if (inNet) {
+          if (netState == N_MENU) {
+            int i = netRowAt(gy);
+            if (i >= 0) { netCursor = i; netSelect(); }
+          } else netCancel();
+        } else {
+          int i = settingRowAt(gy);
+          if (i >= 0) { setCursor = i; settingsActivate(); }
+        }
+      }
+      break;
+    case TG_HOLD: onLongPress(); break;
+    case TG_HOMEHOLD: onHomePress(); break;
+    case TG_SWIPE_UP:
+      if (app == APP_HOME || app == APP_STORE || app == APP_SETTINGS) onShortPress();
+      break;
+    case TG_SWIPE_DOWN:
+      if (app == APP_HOME || app == APP_STORE || app == APP_SETTINGS) prevAction();
+      break;
+    case TG_SWIPE_RIGHT: touchBack(); break;
+    default: break;
+  }
+}
+#endif
 
 // ---------- Water alert ----------
 // Watches the water level sensor on A0 in the background (when Settings > Water alert is On)
@@ -1801,14 +1970,21 @@ void drawWaterAlarm() {
 void readExtraButton() {
   static bool prev = false;
   static unsigned long t0 = 0;
-  bool h = (digitalRead(HOME_BTN) == LOW);
+  bool h = (HOME_BTN >= 0 && digitalRead(HOME_BTN) == LOW);
   if (h && !prev && millis() - t0 > 60) { t0 = millis(); extraPress(); }
   prev = h;
 }
 
 void readButton() {
+#ifdef XONRA_TFT
+  display.pollTouch();
+#endif
   if (waterAlarm || waterHold) {  // the warning takes the buttons until they are released
-    bool down = (digitalRead(BUTTON_PIN) == LOW || digitalRead(HOME_BTN) == LOW);
+    bool down = (digitalRead(BUTTON_PIN) == LOW || (HOME_BTN >= 0 && digitalRead(HOME_BTN) == LOW));
+#ifdef XONRA_TFT
+    if (display.touchAny()) down = true;
+    display.clearGestures();
+#endif
     if (waterAlarm && down) {
       waterAlarm = false;
       waterHold = true;
@@ -1826,6 +2002,11 @@ void readButton() {
   }
   readExtraButton();
   bool reading = (digitalRead(BUTTON_PIN) == LOW);
+#ifdef XONRA_TFT
+  int gx, gy, g;
+  while ((g = display.takeGesture(gx, gy)) != TG_NONE) handleGesture(g, gx, gy);
+  if (display.touchDown() && usesMainButton()) reading = true;  // a touch is the main button in games and apps
+#endif
   if (reading != lastReading) {
     lastChange = millis();
     lastReading = reading;
@@ -1836,6 +2017,9 @@ void readButton() {
     pressed = true;
     pressStart = millis();
     longDone = false;
+#ifdef XONRA_TFT
+    touchSwiped = false;
+#endif
     if (!transActive) {
       if (app == APP_GAME) gameTap();
       else if (app == APP_SNAKE) snakeTap();
@@ -1843,6 +2027,10 @@ void readButton() {
   } else if (!reading && pressed) {
     pressed = false;
     if (!longDone) {
+#ifdef XONRA_TFT
+      if (touchSwiped) touchSwiped = false;  // a swipe already acted as the second button
+      else
+#endif
       if (millis() - pressStart >= LONG_PRESS_MS) onLongPress();  // acts on release, so a Home hold never fires it
       else onShortPress();
     }
@@ -1883,7 +2071,7 @@ void splash() {
 void setup() {
   Serial.begin(115200);
   pinMode(BUTTON_PIN, INPUT_PULLUP);
-  pinMode(HOME_BTN, INPUT_PULLUP);
+  if (HOME_BTN >= 0) pinMode(HOME_BTN, INPUT_PULLUP);
   pinMode(BUZZER_PIN, OUTPUT);
   digitalWrite(BUZZER_PIN, LOW);
   loadPrefs();
@@ -1895,8 +2083,10 @@ void setup() {
   LittleFS.mkdir("/apps");
   refreshInstalled();
 
+#ifndef XONRA_TFT  // on the TFT build D1 and D2 are display pins, not I2C
   Wire.begin(D2, D1);  // SDA, SCL
   Wire.setClock(400000);
+#endif
   if (!display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR)) {
     Serial.println("OLED not found - check wiring or try address 0x3D");
     while (true) delay(1000);
