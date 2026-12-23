@@ -15,8 +15,7 @@
 // the Wi-Fi scan list) is allocated when you open them and freed when you leave.
 // Wi-Fi setup lives inside Settings. Wi-Fi name and password fall back to secrets.h.
 
-#include <ESP8266WiFi.h>
-#include <ESP8266WebServer.h>
+#include "xonra_platform.h"  // pins and chip-specific calls (ESP8266 or ESP32-S3)
 #include <DNSServer.h>
 #include <EEPROM.h>
 #include <time.h>
@@ -25,12 +24,10 @@
 #include <Adafruit_GFX.h>
 #ifdef XONRA_TFT
 #include "tft_display.h"  // colour touchscreen build (see that file for the wiring)
+#include <Fonts/FreeSans9pt7b.h>  // launcher app-label font
 #else
 #include <Adafruit_SSD1306.h>
 #endif
-#include <LittleFS.h>
-#include <ESP8266HTTPClient.h>
-#include <ESP8266httpUpdate.h>
 #include <stddef.h>
 extern "C" {
 #include "elk.h"  // tiny JavaScript engine used for Store apps
@@ -50,14 +47,9 @@ const int SCREEN_WIDTH = 128;
 const int SCREEN_HEIGHT = 64;
 const int FRAME_BYTES = SCREEN_WIDTH * SCREEN_HEIGHT / 8;
 const uint8_t OLED_ADDR = 0x3C;
-#ifdef XONRA_TFT
-const int BUTTON_PIN = D3;  // main button (optional: the NEXT touch button does the same)
-const int HOME_BTN = -1;    // no second button: BACK / SELECT / HOME are touch buttons
-const int BUZZER_PIN = D4;  // buzzer: + to D4, - to GND
-#else
-const int BUTTON_PIN = D3;  // main button (GPIO0: do not hold at reset or the board enters flash mode)
-const int HOME_BTN = D4;    // second button (GPIO2, see Settings > D6 button; do not hold at reset)
-const int BUZZER_PIN = D7;  // buzzer: + to D7, - to GND
+// Button, buzzer and display pins are in xonra_platform.h
+#if defined(ESP32)
+SET_LOOP_TASK_STACK_SIZE(16 * 1024);  // the JavaScript engine is recursive and needs more than the default 8 KB
 #endif
 
 const unsigned long DEBOUNCE_MS = 30;
@@ -75,7 +67,7 @@ Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
 // ---------- Saved settings ----------
 struct Prefs {
   uint32_t magic;
-  uint8_t use24, bright, secs, anim, ctrl, sound, water;  // ctrl: D6 button 0 off, 1 Home, 2 Back; water: water alert on/off
+  uint8_t use24, bright, secs, anim, ctrl, sound, water, theme;  // ctrl: D6 button 0 off, 1 Home, 2 Back; water: water alert on/off; theme: TFT colour palette
 };
 const uint32_t PREFS_MAGIC = 0xC10C0007;
 const char* CTRL_NAMES[3] = { "Off", "Home", "Back" };
@@ -142,7 +134,7 @@ void loadPrefs() {
   EEPROM.begin(256);
   EEPROM.get(0, prefs);
   if (prefs.magic != PREFS_MAGIC) {
-    prefs = { PREFS_MAGIC, 0, 2, 1, 1, 2, 1, 0 };  // 12h, high, seconds on, animations on, D6 = Back, sound on
+    prefs = { PREFS_MAGIC, 0, 2, 1, 1, 2, 1, 0, 0 };  // 12h, high, seconds on, animations on, D6 = Back, sound on
     savePrefs();
   }
   HiScore h;
@@ -165,6 +157,51 @@ void applyBrightness() {
 enum App { APP_HOME, APP_CLOCK, APP_GAME, APP_SNAKE, APP_STORE, APP_SETTINGS, APP_SCRIPT };
 int app = APP_HOME;  // boots to the app selection screen
 
+#ifdef XONRA_TFT
+// ---------- Colour themes (colour touchscreen build) ----------
+// The one-bit OS picture is drawn in the theme colour on its dark background, and every screen
+// gets its own accent colour. Settings > Theme picks the palette.
+extern bool waterAlarm;
+const int THEME_COUNT = 20;
+// The first 6 keep their old index so saved settings from earlier builds still show the same theme.
+const uint16_t THEME_FG[THEME_COUNT] = {
+  0xFFFF, 0x07FF, 0x07E0, 0xFD20, 0xF81F, 0x5D9F,  // Mono Cyan Green Amber Pink Blue
+  0x8FF8, 0x6E9F, 0xFCEC, 0xC3FF, 0xFE8C, 0xFBED,  // Mint Ocean Sunset Violet Gold Coral
+  0xBF5F, 0xB7EB, 0xD5FF, 0xFAFC, 0xFA6D, 0xFE14,  // Ice Lime Lavender Fuchsia Ruby Peach
+  0x3FE2, 0xCEBC                                   // Neon Steel
+};
+const uint16_t THEME_BG[THEME_COUNT] = {
+  0x0000, 0x000F, 0x0200, 0x2100, 0x2008, 0x0010,
+  0x00C2, 0x08C5, 0x2861, 0x1845, 0x18C0, 0x2842,
+  0x08A4, 0x1101, 0x1065, 0x2044, 0x2822, 0x28A2,
+  0x0040, 0x08A3
+};
+const uint16_t THEME_ACC[THEME_COUNT] = {
+  0xFFFF, 0xFFE0, 0xB7EB, 0xFFE0, 0xD5FF, 0x07FF,
+  0xFFE0, 0xFFFF, 0xF81F, 0xFFE0, 0xFFFF, 0xFFE0,
+  0xFFFF, 0xFFFF, 0xFFE0, 0x07FF, 0xFFE0, 0xFFFF,
+  0x07FF, 0xFFE0
+};
+const char* THEME_NAMES[THEME_COUNT] = {
+  "Mono", "Cyan", "Green", "Amber", "Pink", "Blue",
+  "Mint", "Ocean", "Sunset", "Violet", "Gold", "Coral",
+  "Ice", "Lime", "Lavender", "Fuchsia", "Ruby", "Peach",
+  "Neon", "Steel"
+};
+
+void applyScreenColors() {
+  uint8_t t = prefs.theme % THEME_COUNT;
+  uint16_t f = THEME_FG[t], b = THEME_BG[t], a = THEME_ACC[t];
+  if (waterAlarm) { f = 0xFFFF; b = 0xD000; a = 0xFFFF; }                    // red warning background
+  else if (app == APP_STORE) { f = 0xFD20; b = 0x2100; a = 0xFFE0; }         // amber store + gold accent
+  else if (app == APP_GAME || app == APP_SNAKE) { f = 0x07E0; b = 0x0200; a = 0x07FF; }  // green games + cyan accent
+  else if (app == APP_SETTINGS) { f = 0x07FF; b = 0x000F; a = 0xFFE0; }     // cyan settings + gold accent
+  display.setAnim(prefs.anim);
+  display.setColors(f, b);
+  display.setAccent(a);
+}
+#endif
+
 // Apps installed from the Store (scripts in flash, /apps/<id>.js). First line: //Name|version|Short
 const int MAX_INST = 8;
 char instId[MAX_INST][14];
@@ -177,9 +214,17 @@ int scriptIdx = 0;  // which installed app is open
 const int HOME_BUILTIN = 5;           // Clock, Jump, Snake, Store, Settings
 #define HOME_N (HOME_BUILTIN + instN)  // apps on Home (4 tiles per page)
 int homeSel = 0;                       // tile on Home (built-ins: app = homeSel + 1)
+#ifdef XONRA_TFT
+bool homeSelVisible = false;   // launcher focus ring appears only after button/swipe selection
+bool launcherNeedFull = true;  // next launcher frame repaints the whole screen
+#endif
 
 // Settings app
+#ifdef XONRA_TFT
+const int SET_N = 11;  // Includes Storage/Memory, Water alert and Theme after Firmware
+#else
 const int SET_N = 10;  // Includes Storage/Memory and Water alert after Firmware
+#endif
 int setCursor = 0;
 float setScroll = 0, setBar = 0;  // animated list scroll and highlight positions in pixels
 bool inNet = false;   // inside Settings > Wi-Fi setup
@@ -197,7 +242,7 @@ char pendSsid[33], pendPass[65];
 String* scanName = nullptr;
 int* scanPct = nullptr;
 int scanN = 0;
-ESP8266WebServer* web = nullptr;
+XWebServer* web = nullptr;
 DNSServer* dnsSrv = nullptr;
 const char* AP_NAME = "xonraOS-Setup";
 const char* AP_PASS = "esp12345";
@@ -241,7 +286,7 @@ bool timeIsSet() { return time(nullptr) > 1700000000; }  // after Nov 2023
 
 // Sound effect on the buzzer (non-blocking), respects Settings > Sound
 void sfx(int freq, int ms) {
-  if (prefs.sound) tone(BUZZER_PIN, freq, ms);
+  if (prefs.sound) buzz(freq, ms);
 }
 
 // ---------- Drawing helpers ----------
@@ -350,6 +395,9 @@ void drawClock(const tm& t) {
   centerText(dl, 48, 1);
   if (frac > 999) frac = 999;
   int bar = (int)((t.tm_sec * 1000UL + (prefs.anim ? frac : 0)) * SCREEN_WIDTH / 60000UL);
+#ifdef XONRA_TFT
+  display.setAccentRect(0, 60, SCREEN_WIDTH, 4);  // seconds bar in the accent colour
+#endif
   display.drawFastHLine(0, 61, SCREEN_WIDTH, SSD1306_WHITE);
   display.fillRect(0, 60, bar, 3, SSD1306_WHITE);
 }
@@ -373,12 +421,21 @@ void parseHeader(const String& line, int slot) {  // "//Name|ver|Short"
 
 void refreshInstalled() {
   instN = 0;
+#if defined(ESP32)
+  File dir = LittleFS.open("/apps");
+  while (dir && instN < MAX_INST) {
+    File f = dir.openNextFile();
+    if (!f) break;
+    String fn = f.name();
+    if (!fn.endsWith(".js")) continue;
+#else
   Dir d = LittleFS.openDir("/apps");
   while (d.next() && instN < MAX_INST) {
     String fn = d.fileName();
     if (!fn.endsWith(".js")) continue;
     File f = d.openFile("r");
     if (!f) continue;
+#endif
     String first = f.readStringUntil('\n');
     f.close();
     strlcpy(instId[instN], fn.substring(0, fn.length() - 3).c_str(), sizeof(instId[instN]));
@@ -661,6 +718,9 @@ void drawStore() {
       int x = ((i - first) % 2) * 65, y = 14 + ((i - first) / 2) * 19;
       bool selected = i == stSel;
       uint16_t ink = selected ? SSD1306_BLACK : SSD1306_WHITE;
+#ifdef XONRA_TFT
+      if (selected) display.setAccentRect(x, y, 63, 17);  // selected tile in the accent colour
+#endif
       if (selected) display.fillRoundRect(x, y, 63, 17, 2, SSD1306_WHITE);
       else display.drawRoundRect(x, y, 63, 17, 2, SSD1306_WHITE);
       int item = stLevel == SL_CAT ? storeCategoryAt(i) : storeAppAt(i);
@@ -778,7 +838,7 @@ static int n_hour() { time_t n = time(nullptr); tm t; localtime_r(&n, &t); retur
 static int n_minute() { time_t n = time(nullptr); tm t; localtime_r(&n, &t); return t.tm_min; }
 static int n_second() { time_t n = time(nullptr); tm t; localtime_r(&n, &t); return t.tm_sec; }
 static int n_wifi() { return WiFi.status() == WL_CONNECTED ? 1 : 0; }
-static void n_exit() { scriptExitReq = true; noTone(BUZZER_PIN); }
+static void n_exit() { scriptExitReq = true; buzzOff(); }
 static void n_clear(int x, int y, int w, int h) { display.fillRect(x, y, w, h, SSD1306_BLACK); }
 static int n_lines(char* s) {  // how many text lines size-1 text takes (21 columns, \n breaks)
   int lines = 1, col = 0;
@@ -789,9 +849,9 @@ static int n_lines(char* s) {  // how many text lines size-1 text takes (21 colu
   return lines;
 }
 static const char* n_server() { return STORE_URL; }  // base URL of the app server, e.g. for http(server() + '/data.txt')
-static int n_knob() { return analogRead(A0); }  // potentiometer on A0: 0..1023
+static int n_knob() { return analogRead(PIN_ANALOG); }  // potentiometer on the analog pin: 0..1023
 static void n_beep(int freq, int dur) {  // non-blocking tone; freq 0 = silence
-  if (freq <= 0) { noTone(BUZZER_PIN); digitalWrite(BUZZER_PIN, LOW); return; }
+  if (freq <= 0) { buzzOff(); return; }
   if (dur < 1) dur = 1;
   if (dur > 5000) dur = 5000;
   sfx(freq, dur);
@@ -1142,6 +1202,7 @@ void freeScan() {
 void doScan() {
   if (!scanName) scanName = new String[12];
   if (!scanPct) scanPct = new int[12];
+  wifiBeforeScan();
   int n = WiFi.scanNetworks();
   scanN = 0;
   for (int i = 0; i < n && scanN < 12; i++) {
@@ -1181,7 +1242,7 @@ void portalSave() {
   }
   strlcpy(pendSsid, s.c_str(), sizeof(pendSsid));
   strlcpy(pendPass, p.c_str(), sizeof(pendPass));
-  WiFi.begin(pendSsid, pendPass);
+  wifiJoin(pendSsid, pendPass);
   netState = N_TRYING;
   netT = millis();
   netMsg = "";
@@ -1193,7 +1254,7 @@ void startPortal() {
   WiFi.softAP(AP_NAME, AP_PASS);
   dnsSrv = new DNSServer();
   dnsSrv->start(53, "*", WiFi.softAPIP());
-  web = new ESP8266WebServer(80);
+  web = new XWebServer(80);
   web->on("/", portalPage);
   web->on("/save", HTTP_POST, portalSave);
   web->on("/rescan", []() { doScan(); portalPage(); });
@@ -1225,7 +1286,7 @@ void netCancel() {
   stopPortal();
   netState = N_MENU;
   netMsg = "";
-  if (wasTrying || (WiFi.status() != WL_CONNECTED && !WiFi.isConnected())) WiFi.begin(curSsid, curPass);
+  if (wasTrying || (WiFi.status() != WL_CONNECTED && !WiFi.isConnected())) wifiJoin(curSsid, curPass);
 }
 
 void netSelect() {
@@ -1237,10 +1298,10 @@ void netSelect() {
     useDefaultCreds();
     saveCreds(true);
     WiFi.disconnect();
-    WiFi.begin(curSsid, curPass);
+    wifiJoin(curSsid, curPass);
   } else if (netCursor == 2) {
     WiFi.disconnect();
-    WiFi.begin(curSsid, curPass);
+    wifiJoin(curSsid, curPass);
   } else {
     inNet = false;  // Back
   }
@@ -1264,7 +1325,7 @@ void updateNet() {
       netState = N_OK;
       netT = millis();
     } else if (millis() - netT > 20000) {
-      WiFi.begin(curSsid, curPass);
+      wifiJoin(curSsid, curPass);
       netMsg = "Couldn't connect";
       netState = N_PORTAL;
     }
@@ -1354,12 +1415,14 @@ void fwOpen() {
 
 void updateFw() {
   if (app != APP_SETTINGS || !inFw || transActive || millis() - fwReq < 150) return;  // let one frame draw first
+  if (!XONRA_OTA) { fwState = FW_FAIL; fwMsg = "Update over USB"; return; }  // no release files for this chip yet
   if (fwState == FW_CHECK) {
     String body;
     if (!httpGetText(String(STORE_URL) + "/firmware/version.txt", body, 32)) { fwState = FW_FAIL; fwMsg = "Can't reach server"; return; }
     fwLatest = body.toInt();
     if (fwLatest <= 0) { fwState = FW_FAIL; fwMsg = "No update info"; return; }
     fwState = fwLatest > FW_VERSION ? FW_AVAIL : FW_UPTODATE;
+#if XONRA_OTA
   } else if (fwState == FW_BUSY) {
     WiFiClient c;
     ESPhttpUpdate.rebootOnUpdate(true);
@@ -1367,6 +1430,7 @@ void updateFw() {
     fwState = FW_FAIL;  // only reached when the update did not happen
     fwMsg = ESPhttpUpdate.getLastErrorString().substring(0, 21);
     if (fwMsg.length() == 0) fwMsg = "Update failed";
+#endif
   }
 }
 
@@ -1401,12 +1465,12 @@ void drawFw() {
 }
 
 // ---------- Settings app ----------
-FSInfo storageInfo;
+FsUsage storageInfo;
 bool storageOk = false;
 
 void memoryOpen() {
   inMemory = true;
-  storageOk = LittleFS.info(storageInfo);
+  storageOk = fsUsage(storageInfo);
 }
 
 void drawMemory() {
@@ -1422,14 +1486,23 @@ void drawMemory() {
   } else {
     centerText("Storage unavailable", 12, 1);
   }
+#if defined(ESP32)
+  snprintf(b, sizeof(b), "RAM %luK PSRAM %luK", (unsigned long)(ESP.getFreeHeap() / 1024),
+           (unsigned long)(ESP.getFreePsram() / 1024));
+#else
   snprintf(b, sizeof(b), "RAM free: %lu KiB", (unsigned long)(ESP.getFreeHeap() / 1024));
+#endif
   centerText(b, 32, 1);
   snprintf(b, sizeof(b), "Apps: %d/%d", instN, MAX_INST);
   centerText(b, 42, 1);
   centerText("Tap back Hold refresh", 56, 1);
 }
 
+#ifdef XONRA_TFT
+const char* settingLabel[SET_N] = { "Time format", "Brightness", "Seconds", "Animations", "D6 button", "Sound", "Wi-Fi setup", "Firmware", "Storage/Memory", "Water alert", "Theme" };
+#else
 const char* settingLabel[SET_N] = { "Time format", "Brightness", "Seconds", "Animations", "D6 button", "Sound", "Wi-Fi setup", "Firmware", "Storage/Memory", "Water alert" };
+#endif
 const char* settingValue(int i) {
   switch (i) {
     case 0: return prefs.use24 ? "24h" : "12h";
@@ -1440,6 +1513,14 @@ const char* settingValue(int i) {
     case 5: return prefs.sound ? "On" : "Off";
     case 7: return FW_VERSION_LABEL;
     case 9: return prefs.water ? "On" : "Off";
+#ifdef XONRA_TFT
+    case 10: {
+      static char tb[16];
+      uint8_t t = prefs.theme % THEME_COUNT;
+      snprintf(tb, sizeof(tb), "%d/%d %s", t + 1, THEME_COUNT, THEME_NAMES[t]);
+      return tb;
+    }
+#endif
     default: return ">";
   }
 }
@@ -1455,6 +1536,9 @@ void settingsActivate() {
     case 7: fwOpen(); return;
     case 8: memoryOpen(); return;
     case 9: prefs.water = !prefs.water; break;
+#ifdef XONRA_TFT
+    case 10: prefs.theme = (prefs.theme + 1) % THEME_COUNT; applyScreenColors(); break;
+#endif
     default:
       inNet = true;
       netState = N_MENU;
@@ -1481,6 +1565,9 @@ void drawSettings() {
   setScroll = smoothTo(setScroll, top * 10);
   setBar = smoothTo(setBar, setCursor * 10);
   display.fillRect(0, 10 + (int)(setBar - setScroll), SCREEN_WIDTH, 10, SSD1306_WHITE);
+#ifdef XONRA_TFT
+  display.setAccentRect(0, 10 + (int)(setBar - setScroll), SCREEN_WIDTH, 10);  // sliding highlight in accent colour
+#endif
   for (int i = 0; i < SET_N; i++) {
     int ty = 11 + i * 10 - (int)setScroll;
     if (ty < -8 || ty > 60) continue;
@@ -1552,14 +1639,32 @@ void drawHome() {
   if (selRow < topRow) topRow = selRow;
   if (selRow > topRow + 1) topRow = selRow - 1;
   homeScroll = smoothTo(homeScroll, topRow * 24);
+#ifdef XONRA_TFT
+  // Selection pop: the highlighted tile briefly grows and settles when the selection changes
+  static int prevSel = -1;
+  static unsigned long popAt = 0;
+  if (homeSel != prevSel) { prevSel = homeSel; popAt = millis(); }
+  int grow = 0;
+  if (prefs.anim) {
+    unsigned long dt = millis() - popAt;
+    if (dt < 220) { float pp = 1.0f - dt / 220.0f; grow = (int)(pp * pp * 2.0f + 0.5f); }
+  }
+#endif
   const char* names[HOME_BUILTIN] = { "Clock", "Jump", "Snake", "Store", "Setup" };
   for (int i = 0; i < HOME_N; i++) {
     int x = 4 + (i % 2) * 62, y = 9 + (i / 2) * 24 - (int)homeScroll;
     if (y > 56 || y + 22 < 9) continue;
     bool sel = (i == homeSel);
     uint16_t fg = sel ? SSD1306_BLACK : SSD1306_WHITE;
-    if (sel) display.fillRoundRect(x, y, 58, 22, 5, SSD1306_WHITE);
-    else display.drawRoundRect(x, y, 58, 22, 5, SSD1306_WHITE);
+    int tx = x, ty = y, tw = 58, th = 22;
+#ifdef XONRA_TFT
+    if (sel) {
+      tx -= grow; ty -= grow; tw += grow * 2; th += grow * 2;
+      display.setAccentRect(tx, ty, tw, th);  // selected tile is drawn in the accent colour
+    }
+#endif
+    if (sel) display.fillRoundRect(tx, ty, tw, th, 5, SSD1306_WHITE);
+    else display.drawRoundRect(tx, ty, tw, th, 5, SSD1306_WHITE);
     int ix = x + 14, iy = y + 11;
     if (i == 0) drawClockIcon(ix, iy, fg);
     else if (i == 1) drawGameIcon(ix, iy, fg);
@@ -1597,10 +1702,600 @@ void drawHome() {
 #endif
 }
 
+#ifdef XONRA_TFT
+// ---------- TFT launcher Home (full-colour, drawn straight to the screen) ----------
+// Design from the launcher mockup: blue-to-black gradient header with power (tap = shut down),
+// Wi-Fi, real upload/download speed readouts and chevrons; a 3-column grid of white 71x71
+// rounded tiles (x = 17, 122, 227; rows 120 px apart from y = 48) with white labels under the
+// tiles; a slim scroll track on the right edge. Each frame is rendered into a 320x16 RAM strip
+// and pushed to the panel, so dragging the grid scrolls smoothly without the screen flashing.
+static uint16_t lrgb(uint8_t r, uint8_t g, uint8_t b) {
+  return (uint16_t)(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
+}
+
+static void launcherBgRgb(int y, uint8_t& r, uint8_t& g, uint8_t& b) {
+  if (y <= 25) {
+    float f = 1.0f - y / 25.384f;  // #0044FF -> black
+    r = 0; g = (uint8_t)(68 * f + 0.5f); b = (uint8_t)(255 * f + 0.5f);
+  } else {
+    uint8_t v = (uint8_t)((y - 25) * 14.0f / 215.0f + 0.5f);  // black -> #0E0E0E
+    r = g = b = v;
+  }
+}
+static uint16_t launcherBg(int y) {
+  uint8_t r, g, b;
+  launcherBgRgb(y, r, g, b);
+  return lrgb(r, g, b);
+}
+
+static const int L_STRIP = 16;  // strip height in rows (320 x 16 x 2 = 10 KB canvas)
+
+// Strip-local pixel writes (x = 0..319, yl = 0..L_STRIP-1)
+static inline void lBufFill(uint16_t* lb, int x, int yl, int w, uint16_t col) {
+  if (yl < 0 || yl >= L_STRIP) return;
+  if (x < 0) { w += x; x = 0; }
+  if (x + w > 320) w = 320 - x;
+  if (w <= 0) return;
+  uint16_t* p = lb + yl * 320 + x;
+  for (int k = 0; k < w; k++) p[k] = col;
+}
+static inline void lBufPx(uint16_t* lb, int x, int yl, uint16_t col) {
+  if (x >= 0 && x < 320 && yl >= 0 && yl < L_STRIP) lb[yl * 320 + x] = col;
+}
+
+// Shape helpers: coordinates are screen pixels, yo is the strip's top row
+static void launcherPlotCircle(uint16_t* lb, int yo, float cx, float cy, float r, uint16_t col) {
+  int y0 = (int)floorf(cy - r), y1 = (int)ceilf(cy + r);
+  int ix = (int)roundf(cx);
+  for (int y = y0; y <= y1; y++) {
+    if (y < yo || y >= yo + L_STRIP) continue;
+    float dy = y - cy;
+    float d2 = r * r - dy * dy;
+    if (d2 < 0) continue;
+    int dx = (int)sqrtf(d2);
+    lBufFill(lb, ix - dx, y - yo, dx * 2 + 1, col);
+  }
+}
+
+static void launcherPlotArc(uint16_t* lb, int yo, float cx, float cy, float r,
+                            float a0, float a1, float w, uint16_t col) {
+  float step = 57.2958f * 0.6f / r;
+  if (step < 0.35f) step = 0.35f;
+  int n = (int)(w / 0.6f) + 1;
+  for (float a = a0; a <= a1 + step * 0.5f; a += step) {
+    float rad = a * 0.0174533f, ux = cosf(rad), uy = sinf(rad);
+    for (int j = 0; j < n; j++) {
+      float d = (n > 1) ? (-w * 0.5f + w * j / (n - 1)) : 0;
+      int py = (int)roundf(cy + (r + d) * uy);
+      if (py < yo || py >= yo + L_STRIP) continue;
+      lBufPx(lb, (int)roundf(cx + (r + d) * ux), py - yo, col);
+    }
+  }
+}
+
+static void launcherPlotLine(uint16_t* lb, int yo, float x0, float y0, float x1, float y1,
+                             float w, uint16_t col) {
+  float dx = x1 - x0, dy = y1 - y0, len = sqrtf(dx * dx + dy * dy);
+  if (len < 0.01f) return;
+  float nx = -dy / len, ny = dx / len;
+  int along = (int)(len / 0.5f) + 1;
+  int across = (int)(w / 0.6f) + 1;
+  for (int i = 0; i <= along; i++) {
+    float f = (float)i / along;
+    float fx = x0 + dx * f, fy = y0 + dy * f;
+    for (int j = 0; j < across; j++) {
+      float d = (across > 1) ? (-w * 0.5f + w * j / (across - 1)) : 0;
+      int py = (int)roundf(fy + ny * d);
+      if (py < yo || py >= yo + L_STRIP) continue;
+      lBufPx(lb, (int)roundf(fx + nx * d), py - yo, col);
+    }
+  }
+}
+
+// Tiny 3x5 font for the status-bar readouts ("2.4 mbps", "-- mbps")
+static int launcherTinyIndex(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  switch (c) {
+    case '.': return 10;
+    case 'm': return 11;
+    case 'b': return 12;
+    case 'p': return 13;
+    case 's': return 14;
+    case '-': return 15;
+    default: return 16;  // space
+  }
+}
+static void launcherPlotTiny(uint16_t* lb, int yo, const char* s, int x, int y, uint16_t col) {
+  static const uint8_t G[17][5] = {
+    { 0b111, 0b101, 0b101, 0b101, 0b111 },  // 0
+    { 0b010, 0b110, 0b010, 0b010, 0b111 },  // 1
+    { 0b110, 0b001, 0b010, 0b100, 0b111 },  // 2
+    { 0b111, 0b001, 0b011, 0b001, 0b111 },  // 3
+    { 0b101, 0b101, 0b111, 0b001, 0b001 },  // 4
+    { 0b111, 0b100, 0b110, 0b001, 0b110 },  // 5
+    { 0b110, 0b100, 0b111, 0b101, 0b111 },  // 6
+    { 0b111, 0b001, 0b010, 0b010, 0b010 },  // 7
+    { 0b111, 0b101, 0b111, 0b101, 0b111 },  // 8
+    { 0b111, 0b101, 0b111, 0b001, 0b110 },  // 9
+    { 0b000, 0b000, 0b000, 0b000, 0b010 },  // .
+    { 0b101, 0b111, 0b101, 0b101, 0b101 },  // m
+    { 0b100, 0b100, 0b110, 0b101, 0b110 },  // b
+    { 0b110, 0b101, 0b110, 0b100, 0b100 },  // p
+    { 0b011, 0b100, 0b010, 0b001, 0b110 },  // s
+    { 0b000, 0b000, 0b111, 0b000, 0b000 },  // -
+    { 0b000, 0b000, 0b000, 0b000, 0b000 }   // space
+  };
+  for (; *s; s++, x += 4) {
+    int gi = launcherTinyIndex(*s);
+    for (int row = 0; row < 5; row++) {
+      uint8_t bits = G[gi][row];
+      for (int c = 0; c < 3; c++)
+        if (bits & (4 >> c)) {
+          int py = y + row;
+          if (py >= yo && py < yo + L_STRIP) lBufPx(lb, x + c, py - yo, col);
+        }
+    }
+  }
+}
+
+// ---------- real internet speed readout ----------
+// Every 60 s while the launcher is showing, the ESP measures its own connection: a 64 KB
+// download from speed.cloudflare.com then a 32 KB upload, done non-blocking in small chunks so
+// the launcher stays responsive. -- mbps is shown until the first measurement / while offline.
+extern bool waterAlarm;
+static const uint32_t SPD_DOWN_BYTES = 65536;
+static const uint32_t SPD_UP_BYTES = 32768;
+static WiFiClient spdClient;
+static uint8_t spdState = 0;  // 0 idle, 1 download, 2 upload send, 3 upload reply
+static unsigned long spdNext = 0, spdT0 = 0, spdAt = 0, spdUpAt = 0, spdT1 = 0;
+static uint32_t spdBytes = 0, spdUpLeft = 0;
+static uint8_t spdBuf[512];
+static bool spdBufReady = false, spdDownloading = false;
+static float spdUp = -1.0f, spdDown = -1.0f;
+static char spdUpTxt[12] = "-- mbps", spdDownTxt[12] = "-- mbps";  // top = upload, bottom = download
+
+static void spdFormat(float v, char* out, size_t n) {
+  if (v < 0) { strlcpy(out, "-- mbps", n); return; }
+  int t = (int)(v * 10.0f + 0.5f);
+  if (t < 100) snprintf(out, n, "%d.%d mbps", t / 10, t % 10);
+  else {
+    int w = (int)(v + 0.5f);
+    if (w > 99) w = 99;
+    snprintf(out, n, "%d mbps", w);
+  }
+}
+
+static bool launcherPowerAsk = false;  // "Power off?" dialog open (declared early for updateSpeedTest)
+
+static void spdStop(uint8_t state, unsigned long waitMs) {
+  spdClient.stop();
+  spdState = state;
+  spdNext = millis() + waitMs;
+}
+
+static void updateSpeedTest() {
+  unsigned long now = millis();
+  if (app != APP_HOME || WiFi.status() != WL_CONNECTED || waterAlarm || launcherPowerAsk) {
+    if (spdState != 0) spdStop(0, 4000);
+    return;
+  }
+  switch (spdState) {
+    case 0:  // start a download when due
+      if ((long)(now - spdNext) < 0) return;
+      spdNext = now + 60000;
+      if (!spdClient.connect("speed.cloudflare.com", 80)) { spdStop(0, 15000); return; }
+      spdClient.print(F("GET /__down?bytes=65536 HTTP/1.0\r\nHost: speed.cloudflare.com\r\nConnection: close\r\n\r\n"));
+      spdState = 1; spdT0 = now; spdBytes = 0; spdAt = 0;
+      break;
+    case 1: {  // download body until the server closes the connection
+      int av = spdClient.available();
+      if (av > 0) {
+        if (spdBytes == 0) spdAt = now;
+        int n = spdClient.read(spdBuf, av > (int)sizeof(spdBuf) ? (int)sizeof(spdBuf) : av);
+        if (n > 0) spdBytes += n;
+      }
+      bool closed = (spdClient.available() == 0 && !spdClient.connected());
+      if (!closed && now - spdT0 < 8000) break;
+      unsigned long el = spdAt ? (now - spdAt) : 0;
+      if (closed && spdBytes > 4096 && el >= 5) {
+        spdDown = spdBytes * 8.0f / (float)el / 1000.0f;  // bytes -> bits / ms -> Mbps
+        spdFormat(spdDown, spdDownTxt, sizeof(spdDownTxt));
+      }
+      spdClient.stop();
+      if (!spdClient.connect("speed.cloudflare.com", 80)) { spdStop(0, 15000); break; }
+      if (!spdBufReady) {
+        for (int i = 0; i < (int)sizeof(spdBuf); i++) spdBuf[i] = (uint8_t)(i * 37 + 11);
+        spdBufReady = true;
+      }
+      spdClient.print(F("POST /__up HTTP/1.0\r\nHost: speed.cloudflare.com\r\nContent-Type: application/octet-stream\r\nContent-Length: 32768\r\nConnection: close\r\n\r\n"));
+      spdState = 2; spdT0 = millis(); spdAt = 0; spdBytes = 0; spdUpLeft = SPD_UP_BYTES;
+      break;
+    }
+    case 2: {  // upload body in non-blocking chunks
+      int room = sendRoom(spdClient);
+      if (room > 0 && spdUpLeft > 0) {
+        uint32_t chunk = (uint32_t)room;
+        if (chunk > sizeof(spdBuf)) chunk = sizeof(spdBuf);
+        if (chunk > spdUpLeft) chunk = spdUpLeft;
+        size_t n = spdClient.write(spdBuf, chunk);
+        if (n > 0) {
+          if (spdUpLeft == SPD_UP_BYTES) spdAt = now;
+          spdUpLeft -= n; spdBytes += n;
+          if (spdUpLeft == 0) {
+            spdUpAt = now;
+            unsigned long el = spdUpAt - spdAt;
+            if (spdBytes > 4096 && el >= 5) {
+              spdUp = spdBytes * 8.0f / (float)el / 1000.0f;  // bytes -> bits / ms -> Mbps
+              spdFormat(spdUp, spdUpTxt, sizeof(spdUpTxt));
+            }
+            spdState = 3; spdT1 = now;
+          }
+        }
+      }
+      if (spdState == 2 && now - spdT0 > 8000) spdStop(0, 15000);
+      break;
+    }
+    case 3: {  // wait for the upload reply, then idle for the next minute
+      int av = spdClient.available();
+      if (av > 0) spdClient.read(spdBuf, av > (int)sizeof(spdBuf) ? (int)sizeof(spdBuf) : av);
+      if ((spdClient.available() == 0 && !spdClient.connected()) || now - spdT1 > 4000) spdStop(0, 60000);
+      break;
+    }
+    default:
+      spdStop(0, 60000);
+      break;
+  }
+}
+
+static const char* launcherAppName(int i, char* buf) {
+  static const char* names[HOME_BUILTIN] = { "Clock", "Jump", "Snake", "Store", "Settings" };
+  if (i < HOME_BUILTIN) return names[i];
+  strlcpy(buf, instShort[i - HOME_BUILTIN], 6);
+  return buf;
+}
+
+// Header icons on top of the gradient: power, Wi-Fi, chevrons, upload/download speeds
+static void launcherDrawHeader(uint16_t* lb, int yo) {
+  // Power icon on the left: open ring + vertical bar (centre 19,18, radius 8)
+  launcherPlotArc(lb, yo, 19.0f, 18.0f, 8.05f, -64.6f, 244.6f, 2.1f, 0xFFFF);
+  for (int y = 7; y <= 17; y++) lBufFill(lb, 18, y - yo, 2, 0xFFFF);
+  // Wi-Fi icon on the right: dot + three arcs, outer arc dimmed to 41 %
+  uint8_t br, bg, bb;
+  launcherBgRgb(11, br, bg, bb);
+  uint16_t dim = lrgb((uint8_t)(br + (255 - br) * 0.41f + 0.5f),
+                      (uint8_t)(bg + (255 - bg) * 0.41f + 0.5f),
+                      (uint8_t)(bb + (255 - bb) * 0.41f + 0.5f));
+  launcherPlotCircle(lb, yo, 300.5f, 24.96f, 2.4f, 0xFFFF);
+  launcherPlotArc(lb, yo, 300.5f, 27.4f, 8.45f, -135.0f, -45.0f, 2.4f, 0xFFFF);
+  launcherPlotArc(lb, yo, 300.5f, 27.4f, 13.3f, -135.0f, -45.0f, 2.4f, 0xFFFF);
+  launcherPlotArc(lb, yo, 300.5f, 27.4f, 18.4f, -135.0f, -45.0f, 2.4f, dim);
+  // Upload / download chevrons + speed readouts
+  launcherPlotLine(lb, yo, 240.0f, 13.29f, 242.57f, 11.0f, 2.0f, 0xFFFF);
+  launcherPlotLine(lb, yo, 242.57f, 11.0f, 245.14f, 13.29f, 2.0f, 0xFFFF);
+  launcherPlotLine(lb, yo, 240.0f, 21.0f, 242.57f, 23.29f, 2.0f, 0xFFFF);
+  launcherPlotLine(lb, yo, 242.57f, 23.29f, 245.14f, 21.0f, 2.0f, 0xFFFF);
+  launcherPlotTiny(lb, yo, spdUpTxt, 248, 9, 0xFFFF);
+  launcherPlotTiny(lb, yo, spdDownTxt, 248, 19, 0xFFFF);
+}
+
+// Black pictograms inside the white tiles (installed apps use the mockup's picture placeholder)
+static void launcherTileIcon(Adafruit_GFX& g, uint16_t* lb, int yo, int i, int tx, int ty) {
+  const uint16_t INK = 0x0000, PAPER = 0xFFFF;
+  int cx = tx + 35;
+  int cyS = ty + 35;   // screen y
+  int cy = cyS - yo;   // canvas y
+  if (i == 0) {  // Clock
+    g.fillCircle(cx, cy, 19, INK);
+    g.fillCircle(cx, cy, 15, PAPER);
+    g.fillRoundRect(cx - 2, cy - 11, 4, 14, 2, INK);
+    launcherPlotLine(lb, yo, (float)cx, (float)cyS, (float)(cx + 9), (float)(cyS + 5), 4.0f, INK);
+    g.fillCircle(cx, cy, 3, INK);
+  } else if (i == 1) {  // Jump: gamepad
+    g.fillRoundRect(cx - 20, cy - 11, 40, 23, 8, INK);
+    g.fillRect(cx - 14, cy - 2, 12, 4, PAPER);
+    g.fillRect(cx - 10, cy - 6, 4, 12, PAPER);
+    g.fillCircle(cx + 9, cy - 4, 3, PAPER);
+    g.fillCircle(cx + 15, cy + 4, 3, PAPER);
+  } else if (i == 2) {  // Snake
+    static const uint8_t cells[8][2] = { {0,4}, {1,4}, {2,4}, {3,4}, {3,3}, {3,2}, {4,2}, {5,2} };
+    for (int k = 0; k < 8; k++) {
+      int bx = cx - 21 + cells[k][0] * 7, by = cy - 21 + cells[k][1] * 7;
+      g.fillRoundRect(bx, by, 7, 7, 1, INK);
+    }
+    g.fillCircle(cx - 21 + 7 + 3, cy - 21 + 7 + 3, 3, INK);        // food
+    g.fillRect(cx - 21 + 35 + 3, cy - 21 + 14 + 2, 2, 2, PAPER);   // eye on head
+  } else if (i == 3) {  // Store: shopping bag
+    g.fillRoundRect(cx - 16, cy - 4, 32, 23, 5, INK);
+    g.fillRoundRect(cx - 12, cy, 24, 15, 3, PAPER);
+    launcherPlotArc(lb, yo, (float)cx, (float)(cyS - 4), 9.0f, 180.0f, 360.0f, 3.0f, INK);
+  } else if (i == 4) {  // Settings: gear
+    for (int k = 0; k < 8; k++) {
+      float a = k * 0.785398f;
+      float ux = cosf(a), uy = sinf(a);
+      launcherPlotLine(lb, yo, cx + ux * 13, cyS + uy * 13, cx + ux * 19, cyS + uy * 19, 5.0f, INK);
+    }
+    g.fillCircle(cx, cy, 14, INK);
+    g.fillCircle(cx, cy, 6, PAPER);
+  } else {  // installed app: picture placeholder from the mockup
+    g.fillRoundRect(tx + 8, ty + 13 - yo, 55, 45, 7, INK);
+    g.fillCircle(tx + 25, ty + 27 - yo, 5, PAPER);
+    g.fillTriangle(tx + 11, ty + 53 - yo, tx + 20, ty + 42 - yo, tx + 26, ty + 53 - yo, PAPER);
+    g.fillTriangle(tx + 27, ty + 53 - yo, tx + 44, ty + 35 - yo, tx + 60, ty + 53 - yo, PAPER);
+    launcherPlotLine(lb, yo, (float)(tx + 21), (float)(ty + 57), (float)(tx + 36), (float)(ty + 34), 3.0f, INK);
+  }
+}
+
+static int launcherTopRow = 0;
+static float launcherScroll = 0;  // px, animated (0 = row 0 at y = 48, row 1 at y = 168)
+static int launcherLastSc = -9999;
+
+static uint16_t launcherTrackColor(int y) {
+  float a = (float)(y - 21) / 19.0f;
+  if (a < 0) a = 0;
+  if (a > 1) a = 1;
+  uint8_t r, g, b;
+  if (y <= 25) launcherBgRgb(y, r, g, b);
+  else if (y <= 31) r = g = b = 0;
+  else r = g = b = 14;
+  r = (uint8_t)(r + (109 - r) * a + 0.5f);
+  g = (uint8_t)(g + (109 - g) * a + 0.5f);
+  b = (uint8_t)(b + (109 - b) * a + 0.5f);
+  return lrgb(r, g, b);
+}
+
+static void launcherTextCentered(Adafruit_GFX& g, const char* s, int cx, int baseline, uint16_t col) {
+  int16_t bx, by;
+  uint16_t bw, bh;
+  g.setFont(&FreeSans9pt7b);
+  g.setTextWrap(false);
+  g.setTextSize(1);
+  g.setTextColor(col);
+  g.getTextBounds(s, 0, 0, &bx, &by, &bw, &bh);
+  g.setCursor(cx - (int)bw / 2 - bx, baseline);
+  g.print(s);
+}
+
+// Power-off confirmation dialog over the launcher
+static void launcherPowerDialog(Adafruit_GFX& g, int yo) {
+  uint16_t edge = lrgb(70, 150, 255);
+  g.fillRoundRect(68, 66 - yo, 184, 106, 12, lrgb(16, 22, 36));
+  g.drawRoundRect(68, 66 - yo, 184, 106, 12, edge);
+  g.drawRoundRect(69, 67 - yo, 182, 104, 11, edge);
+  launcherTextCentered(g, "Power off?", 160, 100 - yo, 0xFFFF);
+  launcherTextCentered(g, "Shut down xonraOS?", 160, 120 - yo, lrgb(180, 190, 205));
+  g.fillRoundRect(82, 134 - yo, 72, 26, 6, lrgb(35, 42, 58));
+  g.drawRoundRect(82, 134 - yo, 72, 26, 6, lrgb(150, 160, 175));
+  launcherTextCentered(g, "Cancel", 118, 152 - yo, 0xFFFF);
+  g.fillRoundRect(166, 134 - yo, 72, 26, 6, lrgb(45, 115, 255));
+  launcherTextCentered(g, "Power off", 202, 152 - yo, 0xFFFF);
+}
+
+// Actual power-off: black screen, panel sleep, radio off, then deep sleep until reset / power cycle
+void powerOffTFT() {
+  Adafruit_ILI9341& t = display.panel();
+  buzzOff();
+  t.fillScreen(0);
+  launcherTextCentered(t, "Powering off...", 160, 124, 0xFFFF);
+  delay(400);
+  t.fillScreen(0);
+  display.panelOff();
+  chipOff();
+  while (true) delay(100);
+}
+
+void drawLauncherTFT() {
+  display.markLauncher();
+  static GFXcanvas16* cv = nullptr;
+  if (!cv) {
+    cv = new GFXcanvas16(320, L_STRIP);
+    if (!cv || cv->width() == 0) return;
+  }
+  unsigned long nowMs = millis();
+  int maxTop = HOME_N > 6 ? (HOME_N - 1) / 3 - 1 : 0;  // rows beyond the two visible ones
+  int maxScroll = maxTop * 120;
+
+  // ----- finger drag scrolling: the grid follows the finger, then snaps / flings to a row -----
+  static bool touchOn = false, dragged = false;
+  static int pressY = 0, lastMoveY = 0;
+  static float pressScroll = 0, flingVel = 0;  // finger velocity, px/s
+  static unsigned long lastMoveMs = 0;
+  static int scrollSel = -1;
+  int fsx, fsy;
+  bool touching = !launcherPowerAsk && display.touchScreenPos(fsx, fsy);
+  if (touching) {
+    if (!touchOn) {
+      touchOn = true; dragged = false;
+      pressY = fsy; lastMoveY = fsy; pressScroll = launcherScroll;
+      lastMoveMs = nowMs; flingVel = 0;
+    }
+    int dy = fsy - pressY;
+    if (!dragged && abs(dy) >= TAP_SLOP_PX) dragged = true;
+    if (dragged) {
+      unsigned long dt = nowMs - lastMoveMs;
+      if (dt >= 8 && dt < 120) {
+        float v = (fsy - lastMoveY) * 1000.0f / (float)dt;
+        if (v > 2500) v = 2500;
+        if (v < -2500) v = -2500;
+        flingVel = v;
+        lastMoveY = fsy; lastMoveMs = nowMs;
+      } else if (dt >= 120) {
+        lastMoveY = fsy; lastMoveMs = nowMs; flingVel = 0;
+      }
+      float ns = pressScroll - dy;  // finger up -> content moves up (scroll grows)
+      if (ns < 0) ns *= 0.35f;
+      else if (ns > maxScroll) ns = maxScroll + (ns - maxScroll) * 0.35f;
+      launcherScroll = ns;
+    }
+  } else if (touchOn) {
+    touchOn = false;
+    if (dragged) {
+      dragged = false;
+      if (nowMs - lastMoveMs > 120) flingVel = 0;
+      float pred = launcherScroll - flingVel * 0.16f;
+      if (pred < 0) pred = 0;
+      if (pred > maxScroll) pred = maxScroll;
+      int tr = (int)(pred / 120.0f + 0.5f);
+      if (tr < 0) tr = 0;
+      if (tr > maxTop) tr = maxTop;
+      launcherTopRow = tr;
+    }
+  }
+  bool dragging = touching && dragged;
+
+  // selection changed with the hardware button: bring its row into view
+  if (homeSel != scrollSel) {
+    scrollSel = homeSel;
+    if (!dragging) {
+      int sr = homeSel / 3;
+      if (sr < launcherTopRow) launcherTopRow = sr;
+      if (sr > launcherTopRow + 1) launcherTopRow = sr - 1;
+      if (launcherTopRow > maxTop) launcherTopRow = maxTop;
+      if (launcherTopRow < 0) launcherTopRow = 0;
+    }
+  }
+  if (!dragging) launcherScroll = smoothTo(launcherScroll, launcherTopRow * 120.0f);
+  int sc = (int)(launcherScroll + 0.5f);
+
+  static int lastSel = -1, lastSc = -9999, lastGrow = -1;
+  static bool lastVis = false, lastAsk = false;
+  static uint32_t lastHash = 0;
+  static unsigned long popAt = 0;
+  if (homeSel != lastSel) popAt = millis();
+  int grow = 0;
+  if (prefs.anim && homeSelVisible) {
+    unsigned long dt = millis() - popAt;
+    if (dt < 220) { float pp = 1.0f - dt / 220.0f; grow = (int)(pp * pp * 2.0f + 0.5f); }
+  }
+  uint32_t h = 2166136261u;
+  for (int i = 0; i < HOME_N; i++) {
+    char nb[8];
+    const char* nm = launcherAppName(i, nb);
+    while (*nm) { h ^= (uint8_t)*nm++; h *= 16777619u; }
+    h ^= 0xFF; h *= 16777619u;
+  }
+  for (const char* p = spdUpTxt; *p; p++) { h ^= (uint8_t)*p; h *= 16777619u; }
+  h ^= 0xFF; h *= 16777619u;
+  for (const char* p = spdDownTxt; *p; p++) { h ^= (uint8_t)*p; h *= 16777619u; }
+  bool need = launcherNeedFull || sc != lastSc || homeSel != lastSel || grow != lastGrow ||
+              homeSelVisible != lastVis || launcherPowerAsk != lastAsk || h != lastHash;
+  if (!need) return;
+  launcherNeedFull = false;
+  lastSel = homeSel; lastSc = sc; lastGrow = grow; lastVis = homeSelVisible;
+  lastAsk = launcherPowerAsk; lastHash = h;
+  launcherLastSc = sc;
+
+  int off = 0;
+  if (maxTop > 0) {
+    float frac = (launcherScroll / 120.0f) / maxTop;
+    if (frac < 0) frac = 0;
+    if (frac > 1) frac = 1;
+    off = (int)(frac * 82.0f + 0.5f);
+  }
+
+  Adafruit_ILI9341& t = display.panel();
+  uint16_t* lb = cv->getBuffer();
+  for (int sy = 0; sy < 240; sy += L_STRIP) {
+    int rows = 240 - sy;
+    if (rows > L_STRIP) rows = L_STRIP;
+    // background gradient
+    for (int r = 0; r < rows; r++) {
+      uint16_t c = launcherBg(sy + r);
+      uint16_t* row = lb + r * 320;
+      for (int x = 0; x < 320; x++) row[x] = c;
+    }
+    // tiles, icons and labels
+    for (int i = 0; i < HOME_N; i++) {
+      int col = i % 3, row = i / 3;
+      int tx = 17 + col * 105;
+      int ty = 48 + row * 120 - sc;
+      if (ty > 250 || ty + 112 < sy || ty - 8 > sy + rows) continue;
+      bool sel = homeSelVisible && i == homeSel;
+      int g = sel ? grow : 0;
+      cv->fillRoundRect(tx - g, ty - g - sy, 71 + 2 * g, 71 + 2 * g, 5, 0xFFFF);
+      launcherTileIcon(*cv, lb, sy, i, tx, ty);
+      if (sel) {  // focus ring only after button selection
+        uint16_t ring = lrgb(70, 150, 255);
+        int rx = tx - g - 4, ry = ty - g - 4, rw = 71 + 2 * g + 8;
+        cv->drawRoundRect(rx, ry - sy, rw, rw, 10, ring);
+        cv->drawRoundRect(rx + 1, ry + 1 - sy, rw - 2, rw - 2, 9, ring);
+      }
+      char nb[8];
+      const char* nm = launcherAppName(i, nb);
+      int ly = ty + 92;
+      if (ly >= sy - 2 && ly - 16 <= sy + rows) {
+        int16_t bx, by;
+        uint16_t bw, bh;
+        cv->setFont(&FreeSans9pt7b);
+        cv->setTextWrap(false);
+        cv->setTextSize(1);
+        cv->setTextColor(0xFFFF);
+        cv->getTextBounds(nm, 0, 0, &bx, &by, &bw, &bh);
+        cv->setCursor(tx + (71 - (int)bw) / 2 - bx, ly - sy);
+        cv->print(nm);
+      }
+    }
+    // repaint the header rows over any scrolled tiles, then draw the header icons
+    if (sy < 32) {
+      int hEnd = 32 - sy;
+      if (hEnd > rows) hEnd = rows;
+      for (int r = 0; r < hEnd; r++) {
+        uint16_t c = launcherBg(sy + r);
+        uint16_t* row = lb + r * 320;
+        for (int x = 0; x < 320; x++) row[x] = c;
+      }
+      launcherDrawHeader(lb, sy);
+    }
+    // scroll track + thumb on the right edge
+    for (int y = max(21, sy); y < min(240, sy + rows); y++) {
+      uint16_t c = (y >= 43 + off && y < 43 + off + 137) ? lrgb(149, 149, 149) : launcherTrackColor(y);
+      lBufFill(lb, 317, y - sy, 3, c);
+    }
+    // power-off dialog
+    if (launcherPowerAsk && sy < 180 && sy + rows > 60) launcherPowerDialog(*cv, sy);
+    t.startWrite();
+    t.setAddrWindow(0, sy, 320, rows);
+    t.writePixels(lb, 320 * rows, true, false);
+    t.endWrite();
+  }
+}
+
+// Hit test in OS gesture pixels -> app index on the launcher grid (-1 = none)
+int launcherTileAtOS(int ox, int oy) {
+  int sx = (ox * 5 + 2) / 2;
+  int sy = (oy >= 64) ? (224 + (oy - 64)) : (oy * 7 / 2 + 1);
+  static const int colX[3] = { 17, 122, 227 };
+  int col = -1;
+  for (int c = 0; c < 3; c++)
+    if (sx >= colX[c] - 8 && sx < colX[c] + 79) { col = c; break; }
+  if (col < 0) return -1;
+  int gy = sy - 48 + (int)(launcherScroll + 0.5f);
+  if (gy < 0) return -1;
+  int row = gy / 120;
+  if (gy - row * 120 > 96) return -1;
+  int i = row * 3 + col;
+  return i < HOME_N ? i : -1;
+}
+
+// Hit test for the launcher power button / power dialog: 0 none, 1 power, 2 confirm, 3 cancel.
+// The whole top-left header area works as the power button (forgiving touch target).
+int launcherPowerHitOS(int ox, int oy) {
+  int sx = (ox * 5 + 2) / 2;
+  int sy = (oy >= 64) ? (224 + (oy - 64)) : (oy * 7 / 2 + 1);
+  if (!launcherPowerAsk) return (sx >= 0 && sx <= 112 && sy >= 0 && sy <= 46) ? 1 : 0;
+  if (sx >= 156 && sx <= 248 && sy >= 126 && sy <= 170) return 2;  // "Power off" button
+  return 3;  // Cancel button or anywhere else closes the dialog
+}
+#endif
+
+
 extern bool waterAlarm;
 void drawWaterAlarm();
 void drawFrame() {
   display.clearDisplay();
+#ifdef XONRA_TFT
+  display.clearAccentRect();
+  applyScreenColors();
+#endif
   if (waterAlarm) { drawWaterAlarm(); return; }
   display.setTextColor(SSD1306_WHITE);
   if (app == APP_HOME) { drawHome(); return; }
@@ -1656,9 +2351,20 @@ void appEnter(int a) {
 
 void gotoApp(int a) {
   if (a == app) return;
+#ifdef XONRA_TFT
+  int oldApp = app;
+#endif
   appLeave(app);
   app = a;
   appEnter(a);
+#ifdef XONRA_TFT
+  if (a == APP_HOME || oldApp == APP_HOME) {
+    // The TFT Home screen is a full-colour launcher drawn straight to the screen: no 1-bit slide.
+    transActive = false;
+    if (a == APP_HOME) { homeSelVisible = false; launcherNeedFull = true; }
+    return;
+  }
+#endif
   startSlide();
 }
 
@@ -1698,7 +2404,12 @@ void openHomeSel() {
 
 void onShortPress() {
   switch (app) {
-    case APP_HOME: homeSel = (homeSel + 1) % HOME_N; break;
+    case APP_HOME:
+      homeSel = (homeSel + 1) % HOME_N;
+#ifdef XONRA_TFT
+      homeSelVisible = true;
+#endif
+      break;
     case APP_SCRIPT: scriptEvent("tap();"); break;
     case APP_STORE:
       storeNext();
@@ -1752,7 +2463,12 @@ void onHomePress() {
 // Second button (D6). Off / Home (always goes Home) / Back (previous, left, jump)
 void prevAction() {
   switch (app) {
-    case APP_HOME: homeSel = (homeSel + HOME_N - 1) % HOME_N; break;
+    case APP_HOME:
+      homeSel = (homeSel + HOME_N - 1) % HOME_N;
+#ifdef XONRA_TFT
+      homeSelVisible = true;
+#endif
+      break;
     case APP_GAME: gameTap(); break;
     case APP_SNAKE: snakeTurn(3); break;
     case APP_SCRIPT: scriptEvent("prev();"); break;
@@ -1851,6 +2567,22 @@ void storeTap(int gx, int gy) {
 
 void handleGesture(int g, int gx, int gy) {
   if (transActive) return;
+  if (app == APP_HOME) {
+    // Home is a touch launcher: tap a tile / the power icon, drag to scroll. Gesture swipes and
+    // holds do nothing here (the drag itself moves the grid, it must not change the selection).
+    if (g != TG_TAP) return;
+    if (launcherPowerAsk) {
+      int h = launcherPowerHitOS(gx, gy);
+      launcherPowerAsk = false;
+      if (h == 2) powerOffTFT();
+      return;
+    }
+    if (launcherPowerHitOS(gx, gy) == 1) { launcherPowerAsk = true; return; }
+    if (display.tapWasMoved()) return;  // the end of a drag, not a tap
+    int i = launcherTileAtOS(gx, gy);
+    if (i >= 0) { homeSel = i; openHomeSel(); }
+    return;
+  }
   if (g == TG_TAP && gy >= 64) { goHome(); return; }  // the band under the picture is a Home button
   if (g == TG_SWIPE_UP && gy >= 64) { goHome(); return; }
   if (usesMainButton()) {  // taps and holds already arrive through the main-button path
@@ -1864,10 +2596,7 @@ void handleGesture(int g, int gx, int gy) {
   }
   switch (g) {
     case TG_TAP:
-      if (app == APP_HOME) {
-        int i = homeTileAt(gx, gy);
-        if (i >= 0) { homeSel = i; openHomeSel(); }
-      } else if (app == APP_STORE) {
+      if (app == APP_STORE) {
         storeTap(gx, gy);
       } else if (app == APP_SETTINGS) {
         if (inMemory) {
@@ -1932,7 +2661,7 @@ void updateWater() {
   if (waterAlarm) {
     if (now >= waterBeepAt) {  // beeps even when Sound is off: this is a hardware safety warning
       waterBeepAt = now + 450;
-      tone(BUZZER_PIN, 2000, 180);
+      buzz(2000, 180);
     }
     return;
   }
@@ -1940,7 +2669,7 @@ void updateWater() {
   waterNext = now + 500;
   bool inWaterApp = (app == APP_SCRIPT && strcmp(instId[scriptIdx], "waterlevel") == 0);
   if (inWaterApp || fwState == FW_BUSY) { waterAvg = -1; waterOver = 0; return; }
-  int v = analogRead(A0);
+  int v = analogRead(PIN_ANALOG);
   waterAvg = (waterAvg < 0) ? v : (waterAvg * 3 + v) / 4;
   waterPct = waterAvg * 100 / waterFull();
   if (waterPct > 100) waterPct = 100;
@@ -1991,8 +2720,7 @@ void readButton() {
       waterSnooze = millis() + WATER_SNOOZE_MS;
       waterOver = 0;
       waterAvg = -1;
-      noTone(BUZZER_PIN);
-      digitalWrite(BUZZER_PIN, LOW);
+      buzzOff();
     } else if (!down) {
       waterHold = false;
     }
@@ -2050,11 +2778,16 @@ void startupChime() {
   delay(130);
   sfx(1568, 180);
   delay(200);
-  noTone(BUZZER_PIN);
-  digitalWrite(BUZZER_PIN, LOW);
+  buzzOff();
 }
 
 void splash() {
+#ifdef XONRA_TFT
+  startupChime();
+  display.bootAnim(FW_VERSION_LABEL);  // glowing halo + logo + accent line on the colour screen
+  display.invalidate();
+  return;
+#endif
   display.clearDisplay();
   centerText("welcome", 24, 2);
   display.display();
@@ -2070,21 +2803,19 @@ void splash() {
 
 void setup() {
   Serial.begin(115200);
+  platformBegin();
   pinMode(BUTTON_PIN, INPUT_PULLUP);
   if (HOME_BTN >= 0) pinMode(HOME_BTN, INPUT_PULLUP);
   pinMode(BUZZER_PIN, OUTPUT);
   digitalWrite(BUZZER_PIN, LOW);
   loadPrefs();
   loadCreds();
-  if (!LittleFS.begin()) {  // first run: format the flash file system
-    LittleFS.format();
-    LittleFS.begin();
-  }
+  fsBegin();  // formats the flash file system on the first run
   LittleFS.mkdir("/apps");
   refreshInstalled();
 
 #ifndef XONRA_TFT  // on the TFT build D1 and D2 are display pins, not I2C
-  Wire.begin(D2, D1);  // SDA, SCL
+  Wire.begin(PIN_OLED_SDA, PIN_OLED_SCL);
   Wire.setClock(400000);
 #endif
   if (!display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR)) {
@@ -2093,11 +2824,14 @@ void setup() {
   }
   display.setTextColor(SSD1306_WHITE);
   applyBrightness();
+#ifdef XONRA_TFT
+  applyScreenColors();  // themed splash screen
+#endif
 
   WiFi.mode(WIFI_STA);
-  WiFi.setSleepMode(WIFI_NONE_SLEEP);
-  WiFi.begin(curSsid, curPass);
-  configTime(TIME_ZONE, "pool.ntp.org", "time.google.com");
+  wifiNoSleep();
+  wifiJoin(curSsid, curPass);
+  startClock(TIME_ZONE);
 
   if (prefs.anim) splash();
   else startupChime();
@@ -2106,6 +2840,9 @@ void setup() {
 
 void loop() {
   readButton();
+#ifdef XONRA_TFT
+  updateSpeedTest();
+#endif
   updateSnake();
   updateNet();
   updateStore();
@@ -2120,6 +2857,12 @@ void loop() {
     stepTransition();
     return;
   }
+#ifdef XONRA_TFT
+  if (app == APP_HOME) {  // full-colour launcher draws directly to the TFT, not via the 1-bit frame
+    if (!waterAlarm) { drawLauncherTFT(); return; }
+    launcherNeedFull = true;  // the alarm takes over the picture; repaint the launcher when it clears
+  }
+#endif
   if (app == APP_GAME) stepGame();
   drawFrame();
   // Line along the top fills while you hold, showing the Home gesture is coming
