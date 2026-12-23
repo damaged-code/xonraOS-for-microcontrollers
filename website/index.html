@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>xonraOS</title>
+<meta name="description" content="xonraOS is a free, open-source, phone-style operating system for small Wi-Fi boards: a Home screen, games, themes and an app store on a tiny screen.">
+<meta property="og:title" content="xonraOS">
+<meta property="og:description" content="A phone-style OS for a tiny Wi-Fi board. Free and open source.">
+<link rel="icon" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,400..800;1,62..125,800&display=swap">
+<style>
+:root{color-scheme:light;--blue:#0044ff;--ink:#07090f;--red:#d3202b;--soft:#4b5160;--line:#d9dce4}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.55 Archivo,Arial,sans-serif;overflow-x:clip}
+.band{padding:clamp(52px,7vw,104px) max(5vw,18px)}
+.in{max-width:1200px;margin:0 auto}
+h1,h2{margin:0;font-weight:800;font-stretch:112%;line-height:1.04;letter-spacing:-.02em;text-wrap:balance}
+h1{font-size:clamp(36px,4.6vw,60px)}
+h2{font-size:clamp(30px,3.6vw,46px);max-width:18ch}
+h3{margin:0 0 6px;font-size:20px;line-height:1.25}
+p{margin:0;max-width:62ch}
+a{color:inherit;text-underline-offset:4px}
+:focus-visible{outline:3px solid #ffd400;outline-offset:3px}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:6px;font-weight:700;text-decoration:none;border:2px solid currentColor}
+.btn.on{background:#fff;color:var(--blue);border-color:#fff}
+.btn:hover{text-decoration:underline}
+
+/* first screen */
+.top{background:var(--blue);color:#fff;position:relative;overflow:hidden}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px 26px;padding:14px max(5vw,18px);position:relative;z-index:2}
+nav a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;font-weight:600;font-size:16px}
+nav a:hover{text-decoration:underline}
+nav .name{font-size:23px;font-weight:800;font-style:italic;font-stretch:112%;margin-right:auto}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4vw,64px);align-items:center;max-width:1360px;margin:0 auto;padding:clamp(20px,3vw,48px) max(5vw,18px) clamp(60px,7vw,110px);position:relative}
+.hero p{font-size:19px;margin:22px 0 28px;max-width:40ch}
+.go{display:flex;flex-wrap:wrap;gap:12px}
+.note{font-size:15px!important;margin:24px 0 0!important}
+.kit{margin:0}
+.board{position:relative}
+.kit svg{display:block;width:100%;height:auto;overflow:visible}
+#dev{position:absolute;left:12.2%;top:6.6%;width:67.2%;height:86.8%;border-radius:3px;cursor:pointer;touch-action:manipulation;background:#000}
+.kit figcaption{margin-top:18px;font-size:16px;font-weight:600}
+
+/* numbers */
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;margin:0 0 clamp(44px,6vw,84px)}
+.nums div{border-top:4px solid var(--ink);padding-top:12px}
+.nums dt{font-size:clamp(44px,6vw,80px);font-weight:800;font-stretch:112%;line-height:1;letter-spacing:-.03em}
+.nums dd{margin:8px 0 0;color:var(--soft)}
+.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,80px)}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 40px}
+.facts p{color:var(--soft)}
+
+/* themes */
+.themes{background:var(--tb);color:var(--tf)}
+.themes h2{color:var(--ta)}
+.themes .split{align-items:center}
+.themes p{margin:18px 0 26px}
+.sw{display:flex;flex-wrap:wrap;gap:8px}
+.sw button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px 0 8px;border-radius:6px;border:2px solid #ffffff38;background:var(--b);color:var(--f);font-size:15px;font-weight:600}
+.sw i{width:20px;height:20px;border-radius:50%;background:linear-gradient(90deg,var(--f) 50%,var(--a) 50%)}
+.sw button[aria-pressed=true]{border-color:#fff}
+.glass{display:block;width:100%;height:auto;border-radius:6px;background:#000;box-shadow:0 0 0 12px #14161c,0 0 0 13px #ffffff30}
+
+/* store */
+.cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:36px;margin-top:44px}
+.cats h3{font-size:24px;border-bottom:4px solid var(--blue);padding-bottom:8px}
+.cats ul{list-style:none;margin:0;padding:0}
+.cats li{padding:11px 0;border-bottom:1px solid var(--line);line-height:1.35}
+.cats b{display:block}
+.cats span{color:var(--soft);font-size:15px}
+.more{margin-top:36px;color:var(--blue)}
+
+/* write an app */
+.code{background:var(--ink);color:#fff}
+.code .split{grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:start;margin-top:36px}
+.code p{color:#c3c9d8;margin-top:18px}
+pre{margin:0;overflow-x:auto;font:15px/1.6 ui-monospace,"Cascadia Mono",Consolas,monospace;background:#141824;padding:20px;border-radius:6px;color:#e8ecf6}
+pre .c{color:#8b95ad}pre .k{color:#7fb0ff}pre .s{color:#ffd76a}
+.pads{display:flex;gap:10px;margin-top:28px}
+.pads button{flex:1;min-height:48px;border-radius:6px;border:2px solid #fff;background:none;font-weight:700}
+.pads button:hover{background:#fff;color:var(--ink)}
+
+/* build */
+.pick{display:inline-flex;margin:28px 0;border:2px solid var(--ink);border-radius:8px;overflow:hidden}
+.pick button{min-height:48px;padding:0 20px;border:0;background:#fff;font-weight:700}
+.pick button[aria-selected=true]{background:var(--ink);color:#fff}
+.build{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px)}
+.build[hidden]{display:none}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:11px 12px 11px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{border-bottom:3px solid var(--ink)}
+td:last-child{font-weight:700}
+.warn{margin-top:16px;padding-left:28px;position:relative;font-size:16px}
+.warn::before{content:"!";position:absolute;left:0;top:2px;width:19px;height:19px;border-radius:50%;background:var(--red);color:#fff;font:800 14px/19px Arial;text-align:center}
+ol{margin:0;padding-left:24px}
+ol li{padding:0 0 16px 6px}
+ol li::marker{font-weight:800}
+.build pre{margin-top:10px;font-size:14px;padding:14px}
+.build code{overflow-wrap:anywhere}
+.copy{margin-top:8px;min-height:44px;padding:0 16px;border-radius:6px;border:2px solid var(--ink);background:#fff;font-weight:700}
+
+/* boards */
+.boards{background:#e9edf7}
+.boards ul{list-style:none;margin:36px 0 0;padding:0}
+.boards li{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,3fr) minmax(0,6fr);gap:6px 28px;padding:18px 0;border-top:2px solid var(--ink)}
+.boards b{font-size:20px;line-height:1.3}
+.boards strong{display:flex;align-items:center;gap:10px;align-self:start}
+.boards strong::before{content:"";width:14px;height:14px;border-radius:50%;background:var(--s);flex:none}
+
+footer{background:var(--blue);color:#fff}
+footer .in{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:end}
+footer h2{font-style:italic;font-size:clamp(44px,9vw,120px);max-width:none;line-height:.9}
+footer p{margin-top:22px}
+footer ul{list-style:none;margin:0;padding:0}
+footer li a{display:flex;align-items:center;min-height:44px;font-weight:600}
+
+@media(max-width:900px){
+  .hero,.split,.code .split,.build{grid-template-columns:minmax(0,1fr)}
+  .cats,.nums{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hero p{max-width:56ch}
+}
+@media(max-width:560px){
+  nav a:not(.name){font-size:15px}nav{gap:0 18px}nav a:last-child{display:none}
+  .facts,.cats,footer .in{grid-template-columns:minmax(0,1fr)}
+  .boards li{grid-template-columns:minmax(0,1fr)}
+  .pick{display:flex}.pick button{flex:1;padding:0 8px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="top">
+  <nav aria-label="Main">
+    <a class="name" href="#top">xonraos</a>
+    <a href="#themes">Themes</a><a href="#apps">Apps</a><a href="#build">Build one</a>
+    <a href="https://github.com/damaged-code/xonraOS-for-microcontrollers">GitHub</a>
+  </nav>
+  <div class="hero" id="top">
+    <div>
+      <h1>A phone-style OS for a tiny Wi-Fi board</h1>
+      <p>xonraOS gives a small microcontroller a Home screen, games, colour themes and its own app store. It is free and open source, and you build it from a few common parts.</p>
+      <div class="go"><a class="btn on" href="#build">Build one</a><a class="btn" href="https://github.com/damaged-code/xonraOS-for-microcontrollers">Get the code</a></div>
+      <p class="note">The touchscreen version shown here is still in testing. The stable release, V2.0.8, uses a 0.96-inch OLED screen and two buttons.</p>
+    </div>
+    <figure class="kit">
+      <div class="board"><svg viewBox="0 0 860 500" aria-hidden="true">
+        <g id="wires" fill="none" stroke-width="9" stroke-linecap="round"></g>
+        <path d="M22 26h836v492H22z" fill="#002a9e"/>
+        <rect width="860" height="500" rx="14" fill="#d3202b"/>
+        <path d="M0 486V14A14 14 0 0 1 14 0h832a14 14 0 0 1 14 14v5H22v481h-8a14 14 0 0 1-14-14z" fill="#e8474f"/>
+        <g fill="#0044ff" stroke="#f3d9a0" stroke-width="7"><circle cx="34" cy="34" r="13"/><circle cx="34" cy="466" r="13"/><circle cx="826" cy="34" r="13"/><circle cx="826" cy="466" r="13"/></g>
+        <rect x="70" y="10" width="690" height="480" rx="5" fill="#dfe3ea"/>
+        <rect x="78" y="17" width="674" height="466" rx="3" fill="#0b0c10"/>
+        <path d="M752 200h22v100h-22z" fill="#c98a2b"/><path d="M752 200h22v14h-22z" fill="#e3ac55"/>
+        <g id="pins"></g>
+      </svg>
+      <canvas id="dev" tabindex="0" role="application" aria-label="Working copy of the xonraOS screen. Keys 1 to 6 open an app, Space taps, Escape goes Home."></canvas></div>
+      <figcaption>It works: tap an app. Tap the bar at the bottom of the screen to go Home.</figcaption>
+    </figure>
+  </div>
+</header>
+
+<main>
+<section class="band"><div class="in">
+  <dl class="nums">
+    <div><dt>5</dt><dd>apps built in: Clock, Jump, Snake, Store and Settings</dd></div>
+    <div><dt>17</dt><dd>more apps, free in the store</dd></div>
+    <div><dt>20</dt><dd>colour themes on the touchscreen</dd></div>
+    <div><dt>80 KB</dt><dd>of memory on the ESP8266 it runs on</dd></div>
+  </dl>
+  <div class="split">
+    <h2>Small board, familiar habits</h2>
+    <div class="facts">
+      <div><h3>Install apps over Wi-Fi</h3><p>Open Store on the device, pick an app and it appears on Home. Up to eight can be installed at once.</p></div>
+      <div><h3>Set up Wi-Fi from your phone</h3><p>The board makes its own setup network. Join it, choose your Wi-Fi and type the password on your phone.</p></div>
+      <div><h3>Signed updates</h3><p>The OLED version updates over Wi-Fi and only installs firmware signed with the project's key.</p></div>
+      <div><h3>Water alarm</h3><p>Add a water sensor and the board beeps and shows a warning when it gets wet, even with sound off.</p></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band themes" id="themes"><div class="in split">
+  <div>
+    <h2>Pick a theme</h2>
+    <p>These are the 20 palettes from the firmware. Choose one and this section, and the device at the top, change with it.</p>
+    <div class="sw" id="sw"></div>
+  </div>
+  <canvas class="glass" id="tclock" role="img" aria-label="Clock app in the chosen theme"></canvas>
+</div></section>
+
+<section class="band" id="apps"><div class="in">
+  <h2>17 apps in the store</h2>
+  <div class="cats" id="cats"></div>
+  <p class="more"><a class="btn" href="https://apps.xonra.cyou">Try them in your browser</a></p>
+</div></section>
+
+<section class="band code"><div class="in">
+  <h2>Write your own in a few lines</h2>
+  <p>Apps are small JavaScript files. They can draw, read the buttons and a knob, beep, load web pages and save a value. This is the whole Counter app from the store, running beside its code.</p>
+  <div class="split">
+    <pre tabindex="0" aria-label="Counter app source code"><code id="src"></code></pre>
+    <div>
+      <canvas class="glass" id="tcount" role="img" aria-label="Counter app running"></canvas>
+      <div class="pads"><button id="b-tap">Tap</button><button id="b-prev">Back</button><button id="b-hold">Hold</button></div>
+      <p><a href="https://github.com/damaged-code/xonraOS-for-microcontrollers/blob/main/docs/APPS.md">Read the app guide</a></p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="build"><div class="in">
+  <h2>Build one</h2>
+  <div class="pick" role="tablist" aria-label="Version">
+    <button role="tab" id="t-oled" aria-controls="p-oled" aria-selected="true">OLED, stable</button>
+    <button role="tab" id="t-touch" aria-controls="p-touch" aria-selected="false" tabindex="-1">Touchscreen, testing</button>
+  </div>
+  <div class="build" id="p-oled" role="tabpanel" aria-labelledby="t-oled">
+    <div>
+      <h3>Parts and wiring</h3>
+      <table><thead><tr><th>Part</th><th>Pin</th><th>NodeMCU</th></tr></thead><tbody id="w-oled"></tbody></table>
+      <p class="warn">Power the screen from 3V3, never 5V. Do not hold a button while the board starts.</p>
+    </div>
+    <div>
+      <h3>Put xonraOS on it</h3>
+      <ol>
+        <li>Install the Arduino CLI, the esp8266 boards package, and the libraries Adafruit SSD1306, Adafruit GFX and elk.</li>
+        <li>Download the code.<pre><code id="g1">git clone https://github.com/damaged-code/xonraOS-for-microcontrollers</code></pre></li>
+        <li>In <code>firmware/xonraOS</code>, copy <code>secrets.example.h</code> to <code>secrets.h</code> and fill in your 2.4 GHz Wi-Fi and the app server address.</li>
+        <li>Plug the board in and upload. Change COM5 to your port.<pre><code id="c1">arduino-cli compile --upload -p COM5 --fqbn esp8266:esp8266:nodemcuv2 firmware/xonraOS</code></pre><button class="copy" data-c="c1">Copy command</button></li>
+      </ol>
+    </div>
+  </div>
+  <div class="build" id="p-touch" role="tabpanel" aria-labelledby="t-touch" hidden>
+    <div>
+      <h3>Parts and wiring</h3>
+      <table><thead><tr><th>Part</th><th>Pin</th><th>NodeMCU</th></tr></thead><tbody id="w-touch"></tbody></table>
+      <p class="warn">Unplug the buzzer from D4 while you upload or start the board, or it will not boot.</p>
+    </div>
+    <div>
+      <h3>Put xonraOS on it</h3>
+      <ol>
+        <li>Install the Arduino CLI, the esp8266 boards package, and the libraries Adafruit GFX, Adafruit ILI9341, XPT2046_Touchscreen and elk.</li>
+        <li>Download the touchscreen branch.<pre><code id="g2">git clone -b feat/tft-display-port https://github.com/damaged-code/xonraOS-for-microcontrollers</code></pre></li>
+        <li>In <code>firmware/xonraOS</code>, copy <code>secrets.example.h</code> to <code>secrets.h</code> and fill in your 2.4 GHz Wi-Fi and the app server address.</li>
+        <li>Plug the board in and upload. Change COM5 to your port.<pre><code id="c2">arduino-cli compile --upload -p COM5 --fqbn esp8266:esp8266:nodemcuv2:xtal=160 --build-property "compiler.cpp.extra_flags=-DXONRA_TFT" firmware/xonraOS</code></pre><button class="copy" data-c="c2">Copy command</button></li>
+      </ol>
+    </div>
+  </div>
+</div></section>
+
+<section class="band boards"><div class="in">
+  <h2>Where it runs today</h2>
+  <ul>
+    <li><b>ESP8266 with OLED</b><strong style="--s:#0044ff">Released</strong><span>V2.0.8, with Wi-Fi updates. The best one to start with.</span></li>
+    <li><b>Raspberry Pi 3B with OLED</b><strong style="--s:#0044ff">Available</strong><span>Same screen and the same store apps.</span></li>
+    <li><b>ESP8266 with 2.8-inch touchscreen</b><strong style="--s:#f0a800">In testing</strong><span>Colour Home screen and themes. Build it from the touchscreen branch.</span></li>
+    <li><b>ESP32-S3 with 2.8-inch touchscreen</b><strong style="--s:#d3202b">Not tested yet</strong><span>The code is written and compiles, but it has not run on a real board.</span></li>
+  </ul>
+</div></section>
+</main>
+
+<footer class="band"><div class="in">
+  <div>
+    <h2>xonraos</h2>
+    <p>Firmware and tools are GPL-3.0. The app server and store apps are MIT. Store apps run on the Elk JavaScript engine by Cesanta.</p>
+  </div>
+  <ul>
+    <li><a href="https://github.com/damaged-code/xonraOS-for-microcontrollers">Source code</a></li>
+    <li><a href="https://apps.xonra.cyou">App store</a></li>
+    <li><a href="https://github.com/damaged-code/xonraOS-for-microcontrollers/issues">Report a problem</a></li>
+  </ul>
+</div></footer>
+
+<script src="os.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const STORE = {
+    Tools: [['Counter', 'Count up or down, saved on the board'], ['Stopwatch', 'Start, stop and reset'], ['Notes', 'Scrolling text from your server'], ['Calculator', 'Sums on two buttons'], ['Water Level', 'Reads a water sensor'], ['Knob Test', 'Checks a potentiometer']],
+    Games: [['Bounce', 'Keep the ball going'], ['Lane Dodge', 'Switch lanes, avoid traffic'], ['Reaction', 'How fast can you tap?'], ['Math Quiz', 'Quick sums'], ['Dice', 'D4 to D20, one or two'], ['Scoreboard', 'Keep score for two']],
+    Timers: [['Countdown', 'Counts down, then beeps'], ['Focus', 'Work and break timer'], ['Breathe', 'Paced breathing']],
+    Sound: [['Metronome', 'Keeps a steady beat'], ['Morse', 'Beeps out Morse code']]
+  };
+  const COUNTER = `//Counter|3|Count
+// Tap adds 1, D6 subtracts 1, hold resets to 0.
+let n = 0;
+let ready = 0;
+let draw = function() {
+  if (ready === 0) { n = num(load()); ready = 1; }
+  ctext(6, 1, 'Counter');
+  ctext(22, 3, str(n));
+  ctext(54, 1, 'Tap +1 Hold 0 D6 -1');
+};
+let tap = function() { n = n + 1; save(str(n)); };
+let hold = function() { n = 0; save('0'); };
+let prev = function() {
+  if (n > 0) { n = n - 1; save(str(n)); }
+};`;
+
+  // Jumper wires and header pins of the screen module (drawn once)
+  const W = ['#ffd400', '#ff8a00', '#ff4d4d', '#7a3b12', '#111', '#fff', '#b9bdc9', '#b06cff', '#19c3ff', '#24d06b'];
+  $('wires').innerHTML = W.map((c, i) => `<path stroke="${c}" d="M806 ${98 + i * 32}C${960 + i * 9} ${98 + i * 32} ${900 + i * 14} ${420 + i * 10} ${1010 + i * 16} 760"/>`).join('');
+  $('pins').innerHTML = W.map((c, i) => `<rect x="792" y="${88 + i * 32}" width="44" height="20" rx="3" fill="#15171d"/><rect x="792" y="${88 + i * 32}" width="44" height="5" rx="2" fill="#3a3f4c"/>`).join('');
+
+  // Themes
+  const root = document.documentElement.style;
+  let theme = 5;
+  $('sw').innerHTML = XOS.THEMES.map((t, i) => `<button data-i="${i}" style="--f:${t.fg};--b:${t.bg};--a:${t.ac}"><i></i>${t.name}</button>`).join('');
+  const tclock = XOS.mini($('tclock'), p => { XOS.clock(p); return [0, 60, 128, 4]; }, () => XOS.THEMES[theme]);
+  const showTheme = i => {
+    theme = i;
+    const t = XOS.THEMES[i];
+    root.setProperty('--tf', t.fg); root.setProperty('--tb', t.bg); root.setProperty('--ta', t.ac);
+    for (const b of $('sw').children) b.setAttribute('aria-pressed', String(+b.dataset.i === i));
+    tclock.draw();
+  };
+  showTheme(theme);
+  setInterval(() => { if (!document.hidden) tclock.draw(); }, 1000);
+
+  // The device
+  const dev = XOS.device($('dev'), { app: COUNTER, store: STORE, onTheme: showTheme });
+  $('sw').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { dev.setTheme(+b.dataset.i); dev.go('clock'); } });
+
+  // Store list
+  $('cats').innerHTML = Object.entries(STORE).map(([c, a]) => `<div><h3>${c}</h3><ul>${a.map(([n, d]) => `<li><b>${n}</b><span>${d}</span></li>`).join('')}</ul></div>`).join('');
+
+  // Counter example
+  $('src').innerHTML = COUNTER.replace(/(\/\/.*)|('[^']*')|\b(let|function|if)\b/g, (m, c, s, k) => `<span class="${c ? 'c' : s ? 's' : 'k'}">${m}</span>`);
+  let app;
+  const tcount = XOS.mini($('tcount'), () => { app.draw(); }, () => XOS.THEMES[6]);
+  app = XOS.runApp(COUNTER, tcount.pic);
+  tcount.draw();
+  for (const k of ['tap', 'prev', 'hold']) $('b-' + k).onclick = () => { app[k](); tcount.draw(); };
+
+  // Wiring
+  const rows = (id, list) => { $(id).innerHTML = list.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join(''); };
+  rows('w-oled', [['OLED, 0.96 inch', 'VCC / GND', '3V3 / GND'], ['', 'SCL / SDA', 'D1 / D2'], ['Main button', 'to GND', 'D3'], ['Second button', 'to GND', 'D4'], ['Buzzer (optional)', '+ / -', 'D7 / GND'], ['Knob or water sensor (optional)', 'signal', 'A0']]);
+  rows('w-touch', [['ILI9341 touchscreen, 2.8 inch', 'VCC, LED / GND', '3V3 / GND'], ['', 'CS / RESET / DC', 'D8 / D2 / D1'], ['', 'MOSI / SCK / MISO', 'D7 / D5 / D6'], ['Touch', 'T_CS', 'D0'], ['', 'T_DIN / T_CLK / T_DO', 'D7 / D5 / D6'], ['Buzzer (optional)', '+ / -', 'D4 / GND']]);
+
+  // Version tabs
+  const tabs = ['oled', 'touch'];
+  const pick = v => { for (const t of tabs) { const on = t === v; $('t-' + t).setAttribute('aria-selected', String(on)); $('t-' + t).tabIndex = on ? 0 : -1; $('p-' + t).hidden = !on; } };
+  for (const t of tabs) {
+    $('t-' + t).onclick = () => pick(t);
+    $('t-' + t).onkeydown = e => { if (/^Arrow(Left|Right)$/.test(e.key)) { const n = tabs[1 - tabs.indexOf(t)]; pick(n); $('t-' + n).focus(); } };
+  }
+
+  for (const b of document.querySelectorAll('.copy')) b.onclick = async () => {
+    try { await navigator.clipboard.writeText($(b.dataset.c).textContent); b.textContent = 'Copied'; } catch { b.textContent = 'Select the text to copy it'; }
+    setTimeout(() => { b.textContent = 'Copy command'; }, 1600);
+  };
+}
+</script>
+</body>
+</html>
