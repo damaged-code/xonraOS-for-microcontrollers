@@ -3,7 +3,7 @@
 (() => {
   const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const W = document.documentElement.clientWidth, H = document.documentElement.scrollHeight, sx = scrollX, sy = scrollY, out = [];
-  const clear = c => c === 'transparent' || /, 0\)$/.test(c);
+  const clear = c => c === 'transparent' || /^rgba.*, 0\)$/.test(c);
   const walk = el => {
     const c = getComputedStyle(el), r = el.getBoundingClientRect(), x = r.left + sx, y = r.top + sy;
     if (c.display === 'none' || c.visibility === 'hidden' || !r.width) return;
