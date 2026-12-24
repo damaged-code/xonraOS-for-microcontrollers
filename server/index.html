@@ -4,286 +4,500 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>xonraOS App Store</title>
+<meta name="description" content="Free apps for xonraOS boards. Try every app in your browser, then install it over Wi-Fi from Store on your board.">
+<meta property="og:title" content="xonraOS App Store">
+<meta property="og:description" content="Try every xonraOS app in your browser, then install it on your board.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ffa600'/%3E%3Cpath d='M8 13h16v12H8z'/%3E%3Cpath d='M12 13V11a4 4 0 0 1 8 0v2' fill='none' stroke='%23000' stroke-width='2.5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,400..800;1,62..125,800&display=swap">
 <style>
-  :root {
-    --bg: #f4f6f4; --surface: #ffffff; --fg: #16201b; --muted: #5a6962; --line: #d8dfda;
-    --accent: #0c7a5a; --accent-fg: #ffffff; --screen: #04090c; --pixel: #8fe3ff; --code: #eef2ef;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #0f1613; --surface: #17201c; --fg: #e4ece7; --muted: #94a59c; --line: #2a3731;
-      --accent: #4fd1a5; --accent-fg: #06201a; --code: #111a16; }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    padding: 0 max(16px, env(safe-area-inset-left, 0px)) 48px max(16px, env(safe-area-inset-right, 0px)); }
-  main { max-width: 980px; margin: 0 auto; }
-  header { padding: 36px 0 18px; }
-  h1 { margin: 0 0 6px; font-size: clamp(26px, 5vw, 38px); line-height: 1.15; letter-spacing: -0.01em; }
-  .lede { margin: 0; color: var(--muted); max-width: 62ch; }
-  .how { margin: 18px 0 26px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
-  .how h2 { margin: 0 0 6px; font-size: 16px; }
-  .how ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
-  code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
-  code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: .92em; }
-  a { color: var(--accent); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px; }
-  .cats { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
-  .chip { border-radius: 999px; padding: 5px 13px; }
-  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
-  .sec { grid-column: 1 / -1; margin: 6px 0 -4px; display: flex; align-items: center; gap: 10px;
-    font-size: 13px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-  .sec::after { content: ''; flex: 1; height: 1px; background: var(--line); }
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-  .screen { background: var(--screen); border-radius: 8px; padding: 8px; }
-  canvas { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; image-rendering: pixelated; background: var(--screen); border-radius: 4px; }
-  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .head h3 { margin: 0; font-size: 18px; }
-  .ver { color: var(--muted); font-size: 12px; font-family: ui-monospace, Consolas, monospace; }
-  .desc { margin: 0; color: var(--muted); font-size: 14px; min-height: 2.9em; }
-  .ctl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  button { font: inherit; font-size: 13px; padding: 6px 11px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer; }
-  button:hover { border-color: var(--accent); }
-  button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .knob { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-left: auto; }
-  .knob input { width: 90px; accent-color: var(--accent); }
-  .links { display: flex; gap: 14px; font-size: 13px; }
-  details summary { cursor: pointer; font-size: 13px; color: var(--accent); }
-  pre { margin: 8px 0 0; padding: 10px; background: var(--code); border-radius: 8px; overflow-x: auto; max-height: 260px; font-size: 12px; line-height: 1.45; }
-  .note { margin-top: 26px; color: var(--muted); font-size: 13px; }
-  .err { color: #c0392b; }
-  footer { margin-top: 30px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+/* Amber on dark is the colour of the Store app on the board. */
+:root{color-scheme:light;--amber:#ffa600;--ink:#170f00;--dark:#212000;--gold:#ffff00;--soft:#5b5344;--line:#e2dccf}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.55 Archivo,Arial,sans-serif;overflow-x:clip}
+.band{padding:clamp(48px,6vw,92px) max(5vw,18px)}
+.in{max-width:1240px;margin:0 auto}
+h1,h2{margin:0;font-weight:800;font-stretch:112%;line-height:1.04;letter-spacing:-.02em;text-wrap:balance}
+h1{font-size:clamp(38px,4.8vw,64px)}
+h2{font-size:clamp(30px,3.4vw,44px)}
+h3{margin:0;font-size:20px;line-height:1.25}
+p{margin:0;max-width:60ch}
+a{color:inherit;text-underline-offset:4px}
+button,select{font:inherit;color:inherit}
+button,summary{cursor:pointer}
+:focus-visible{outline:3px solid #0044ff;outline-offset:3px}
+code{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:.92em;overflow-wrap:anywhere}
+canvas{display:block;width:100%;height:auto;background:#000}
+.play{cursor:pointer;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:6px;border:2px solid currentColor;background:none;font-weight:700;text-decoration:none}
+.btn:hover{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pads{display:flex;gap:10px}
+.pads .btn{flex:1;padding:0 8px}
+
+.top{background:var(--amber);overflow:hidden}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:0 24px;padding:14px max(5vw,18px)}
+nav a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;font-weight:600;font-size:16px}
+nav a:hover{text-decoration:underline}
+nav .name{font-size:23px;font-weight:800;font-style:italic;font-stretch:112%;margin-right:auto}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4vw,64px);align-items:center;max-width:1360px;margin:0 auto;padding:clamp(16px,2.4vw,40px) max(5vw,18px) clamp(48px,6vw,92px)}
+.hero .lead{font-size:19px;margin:22px 0 30px;max-width:38ch}
+.hero ol{margin:0;padding:0;list-style:none;counter-reset:s;max-width:440px}
+.hero li{counter-increment:s;display:grid;grid-template-columns:44px minmax(0,1fr);align-items:baseline;padding:10px 0;border-top:2px solid var(--ink)}
+.hero li::before{content:counter(s);font-size:24px;font-weight:800;font-stretch:112%;line-height:1}
+.kit{margin:0}
+.board{position:relative}
+.board svg{display:block;width:100%;height:auto;overflow:visible}
+#dev{position:absolute;left:12.2%;top:6.6%;width:67.2%;height:86.8%;border-radius:3px}
+.now{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 20px;align-items:center;margin-top:22px}
+.now p{font-size:16px;line-height:1.4}
+.now b{display:block;font-size:20px}
+.now .pads{grid-column:1/-1}
+
+.cat{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,10fr);gap:24px clamp(24px,4vw,56px);border-top:4px solid var(--ink);padding:24px 0 clamp(48px,6vw,84px)}
+.cat:last-child{padding-bottom:0}
+.cat h2{font-size:clamp(30px,3.2vw,42px)}
+.cat>div>p{margin-top:10px;color:var(--soft)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:34px 26px}
+.app{display:block;align-self:start;width:100%;padding:0;border:0;background:none;text-align:left}
+.app canvas{border-radius:6px;box-shadow:0 0 0 6px var(--ink);margin:6px 0 18px;width:calc(100% - 12px);margin-inline:6px}
+.app:hover canvas{box-shadow:0 0 0 6px var(--amber)}
+.app b{display:block;font-size:20px;line-height:1.25}
+.app:hover b{text-decoration:underline;text-underline-offset:4px}
+.app span{display:block;color:var(--soft);font-size:16px;line-height:1.4;margin-top:4px}
+.msg{padding:24px 0}
+
+.make{background:var(--dark);color:#fff}
+.make h2{color:var(--amber)}
+.make .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px clamp(28px,5vw,80px)}
+.make p{color:#e6e0cc}
+.make p+p{margin-top:16px}
+.make .btn{margin-top:26px;color:var(--amber)}
+.make .btn:hover{background:var(--amber);color:var(--ink);border-color:var(--amber)}
+footer{padding:28px max(5vw,18px)}
+footer .in{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center}
+footer p{margin-right:auto;font-size:16px;color:var(--soft)}
+footer a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+
+dialog{width:min(1080px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:10px;background:#fff;color:var(--ink);overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:#170f00cc}
+.sheet{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+.stage{background:var(--ink);color:#fff;padding:clamp(16px,2.6vw,32px);display:flex;flex-direction:column;gap:18px}
+.stage canvas{border-radius:4px}
+.stage .btn:hover{background:#fff;color:var(--ink);border-color:#fff}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.row label{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px}
+.row select{min-height:44px;padding:0 10px;border-radius:6px;border:2px solid #fff;background:var(--ink)}
+.row input[type=range]{width:170px;margin:0;height:44px;accent-color:var(--amber)}
+.row .btn{min-height:44px;padding:0 14px;font-size:16px}
+.info{padding:clamp(18px,2.6vw,32px)}
+.info header{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.info h2{font-size:34px}
+.x{flex:none;width:44px;height:44px;border-radius:6px;border:2px solid var(--ink);background:none;display:grid;place-items:center}
+.x:hover{background:var(--ink);color:#fff}
+.info header+p{margin:10px 0 20px}
+dl{margin:0 0 20px}
+dl div{display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px;padding:9px 0;border-top:1px solid var(--line);line-height:1.4}
+dt{font-weight:700}dd{margin:0}
+.need{border-left:0;background:#fff1d4;padding:12px 14px;border-radius:6px;font-size:16px;margin-bottom:20px}
+.d6{margin-bottom:20px;font-size:16px;color:var(--soft)}
+[hidden]{display:none!important}
+.ver{font-size:15px;color:var(--soft)}
+.ver a{display:inline-flex;align-items:center;min-height:44px;margin-left:14px;font-weight:600;color:var(--ink)}
+.src{grid-column:1/-1;border-top:1px solid var(--line);padding:0 clamp(18px,2.6vw,32px)}
+summary{min-height:52px;display:flex;align-items:center;font-weight:700}
+summary::before{content:"+";width:24px;font-size:22px}
+details[open] summary::before{content:"\2212"}
+pre{margin:0 0 24px;overflow:auto;max-height:420px;background:var(--dark);color:#f4eedb;padding:18px;border-radius:6px;font:14px/1.55 ui-monospace,"Cascadia Mono",Consolas,monospace}
+
+@media(max-width:900px){.hero,.cat,.make .in,.sheet{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){
+  nav{gap:0 16px}nav a:not(.name){font-size:15px}nav .name{font-size:20px}nav a[href='#make']{display:none}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 16px}
+  .app b{font-size:18px}.app span{font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
+<header class="top">
+  <nav aria-label="Main">
+    <a class="name" href="https://xonra.cyou">xonraos</a>
+    <a href="#apps">Apps</a><a href="#make">Make an app</a><a href="https://xonra.cyou/#build">Build a board</a>
+  </nav>
+  <div class="hero">
+    <div>
+      <h1>Free apps for your xonraOS board</h1>
+      <p class="lead">Every screen on this page runs the app's own code. Try one here, then install it on your board over Wi-Fi.</p>
+      <ol>
+        <li>Open Store on your board.</li>
+        <li>Pick a category, then an app.</li>
+        <li>Tap get. The app appears on Home.</li>
+      </ol>
+    </div>
+    <figure class="kit">
+      <div class="board">
+        <svg viewBox="0 0 860 500" aria-hidden="true">
+          <g id="wires" fill="none" stroke-width="9" stroke-linecap="round"></g>
+          <path d="M22 26h836v492H22z" fill="#b87400"/>
+          <rect width="860" height="500" rx="14" fill="#d3202b"/>
+          <path d="M0 486V14A14 14 0 0 1 14 0h832a14 14 0 0 1 14 14v5H22v481h-8a14 14 0 0 1-14-14z" fill="#e8474f"/>
+          <g fill="#ffa600" stroke="#f3d9a0" stroke-width="7"><circle cx="34" cy="34" r="13"/><circle cx="34" cy="466" r="13"/><circle cx="826" cy="34" r="13"/><circle cx="826" cy="466" r="13"/></g>
+          <rect x="70" y="10" width="690" height="480" rx="5" fill="#dfe3ea"/>
+          <rect x="78" y="17" width="674" height="466" rx="3" fill="#0b0c10"/>
+          <path d="M752 200h22v100h-22z" fill="#c98a2b"/><path d="M752 200h22v14h-22z" fill="#e3ac55"/>
+          <g id="pins"></g>
+        </svg>
+        <canvas id="dev" class="play" width="640" height="480" tabindex="0" role="application"></canvas>
+      </div>
+      <figcaption class="now">
+        <p><b id="nowname">Bounce</b><span id="nowhow">Hold the screen to start.</span></p>
+        <button class="btn" id="next">Next app</button>
+        <div class="pads" id="devpads"><button class="btn" data-k="tap">Tap</button><button class="btn" data-k="hold">Hold</button><button class="btn" data-k="prev">Swipe left</button></div>
+      </figcaption>
+    </figure>
+  </div>
+</header>
+
 <main>
-  <header>
-    <h1>xonraOS App Store</h1>
-    <p class="lede">Small apps for a tiny ESP8266 + OLED computer. Try each one right here, then install it on your board from its Store app.</p>
-  </header>
+  <section class="band" id="apps"><div class="in" id="list" aria-live="polite"><p class="msg">Loading apps…</p></div></section>
 
-  <section class="how" aria-label="How to install">
-    <h2>Install on your board</h2>
-    <ol>
-      <li>Set <code>STORE_URL</code> in <code>secrets.h</code> to this site's address and flash the firmware (see the project page).</li>
-      <li>On the board open <b>Store</b>, move to an app, and hold the main button. <code>GET</code> installs, <code>UPD</code> updates, <code>OK</code> removes.</li>
-      <li>The app appears on the Home screen.</li>
-    </ol>
-  </section>
-
-  <nav class="cats" id="cats" aria-label="Filter by category"></nav>
-
-  <section class="grid" id="grid" aria-live="polite"><p>Loading apps…</p></section>
-
-  <p class="note">The preview approximates the 128×64 screen in your browser: fonts and timing differ a little from the real board. Buttons: <b>Tap</b> and <b>Hold</b> are the main button, <b>D6</b> is the second button, and the slider is the knob.</p>
-
-  <footer>
-    Open source: <a href="https://github.com/damaged-code/xonraOS-for-microcontrollers">github.com/damaged-code/xonraOS-for-microcontrollers</a>.
-    Want your app here? Open a pull request that adds <code>server/apps/&lt;id&gt;.js</code> and a line in <code>server/manifest.txt</code> with its category.
-    Apps are reviewed before they are merged, but only install apps you trust.
-  </footer>
+  <section class="band make" id="make"><div class="in">
+    <div><h2>Put your own app here</h2><a class="btn" href="https://github.com/damaged-code/xonraOS-for-microcontrollers/blob/main/docs/APPS.md">Read the app guide</a></div>
+    <div>
+      <p>An app is one small JavaScript file. Write it, test it on your computer, then open a pull request on GitHub that adds <code>server/apps/yourapp.js</code> and a line in <code>server/manifest.txt</code>.</p>
+      <p>Apps are reviewed before they are added. You can also run your own app server and point your board at it.</p>
+    </div>
+  </div></section>
 </main>
 
-<script>
-(function () {
-  const grid = document.getElementById('grid');
-  const W = 128, H = 64;
+<footer><div class="in">
+  <p>Open source. The app server and store apps are MIT licensed.</p>
+  <a href="https://xonra.cyou">About xonraOS</a>
+  <a href="https://github.com/damaged-code/xonraOS-for-microcontrollers">Source code</a>
+</div></footer>
 
-  // ---- the functions an app can call, drawn on a canvas ----
-  function makeApi(ctx, id, getKnob, loopKick) {
-    const px = '#8fe3ff', bg = '#04090c';
-    ctx.imageSmoothingEnabled = false;
-    const cell = (size) => 6 * size;
-    const glyph = (ch, x, y, size) => {
-      ctx.font = (8 * size) + 'px ui-monospace, Consolas, "Courier New", monospace';
-      ctx.textBaseline = 'top';
-      ctx.fillStyle = px;
-      ctx.fillText(ch, x + (size > 1 ? 0 : 0), y - size);
-    };
-    const wrapText = (x, y, size, s) => {
-      let cx = x, cy = y;
-      const cw = cell(size);
-      for (const ch of String(s)) {
-        if (ch === '\n') { cx = x; cy += 8 * size; continue; }
-        if (ch === '\r') continue;
-        if (cx + cw > W) { cx = 0; cy += 8 * size; }
-        glyph(ch, cx, cy, size);
-        cx += cw;
+<dialog id="dlg" aria-labelledby="d-name">
+  <div class="sheet">
+    <div class="stage">
+      <canvas id="d-screen" class="play" width="640" height="448" tabindex="0" role="application"></canvas>
+      <div class="pads" id="d-pads"><button class="btn" data-k="tap">Tap</button><button class="btn" data-k="hold">Hold</button><button class="btn" data-k="prev">Swipe left</button></div>
+      <div class="row">
+        <label>Theme <select id="d-theme"></select></label>
+        <button class="btn" id="d-sound" aria-pressed="true">Sound on</button>
+        <label id="d-knobrow"><span id="d-knobname">Knob</span> <input type="range" id="d-knob" min="0" max="1023" value="512"></label>
+      </div>
+    </div>
+    <div class="info">
+      <header><h2 id="d-name"></h2><button class="x" id="d-close" aria-label="Close"><svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M2 2l14 14M16 2L2 16"/></svg></button></header>
+      <p id="d-desc"></p>
+      <p class="need" id="d-need"></p>
+      <dl id="d-how"></dl>
+      <p class="d6" id="d-d6">Where the app says D6, swipe left on a touchscreen or press the second button.</p>
+      <p>To install it, open Store on your board, choose <b id="d-cat"></b>, then <b id="d-pick"></b>.</p>
+      <p class="ver"><span id="d-ver"></span><a id="d-dl">Download the file</a></p>
+    </div>
+    <details class="src"><summary>View the code</summary><pre tabindex="0"><code id="d-code"></code></pre></details>
+  </div>
+</dialog>
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+
+  // ---------- Text for each app. An app without an entry here uses its own header comment. ----------
+  // [theme, description, tap, hold, swipe left, extra part it needs, name of the slider]
+  const INFO = {
+    counter: ['Mint', 'Counts up or down and remembers the number.', 'Add 1', 'Reset to 0', 'Subtract 1'],
+    stopwatch: ['Ice', 'A simple stopwatch with tenths of a second.', 'Start or stop', 'Reset'],
+    notes: ['Gold', 'Shows a text file from your app server on the board.', 'Down one line', 'Reload', 'Up one line', '', 'Knob'],
+    calculator: ['Steel', 'Add, subtract, multiply and divide, with decimals.', 'Next key', 'Press the selected key', 'Previous key'],
+    knobtest: ['Neon', 'Shows the position of a knob as a number and a bar.', 'Sound on or off', 'Reset the lowest and highest', '', 'Needs a potentiometer on pin A0.', 'Knob'],
+    waterlevel: ['Ocean', 'Shows how deep a water sensor is and can beep when it is nearly full.', 'Alarm on or off', 'Set the current depth as 100%', '', 'Needs a water level sensor on pin A0.', 'Water'],
+    bounce: ['Green', 'Move the paddle and keep the ball up.', 'Move right', 'Start', 'Move left'],
+    dice: ['Coral', 'Rolls one or two dice, from D4 to D20.', 'Roll', 'Change the dice', 'One or two dice'],
+    reaction: ['Lime', 'Wait for GO, then tap as fast as you can.', 'Start, then react', 'Back to the start', 'Back to the start'],
+    mathquiz: ['Violet', 'Ten quick sums. Choose the right answer.', 'Next answer', 'Submit', 'Previous answer'],
+    scoreboard: ['Sunset', 'Keeps score for two teams and remembers it.', 'Add a point', 'Switch team', 'Take a point away'],
+    lanedodge: ['Cyan', 'Switch lanes to dodge the blocks. It speeds up.', 'Switch lane', 'Start', 'Switch lane'],
+    countdown: ['Amber', 'Counts down from 1 to 60 minutes, then beeps.', 'Add a minute', 'Start or pause', 'Remove a minute'],
+    focus: ['Ruby', '25 minutes of focus, then a 5 minute break.', 'Start or pause', 'Start over', 'Reset this timer'],
+    breathe: ['Lavender', 'Follow the circle: in for 4 seconds, out for 6.', 'Start or pause', 'Reset', 'Pause'],
+    metronome: ['Fuchsia', 'A steady beat from 40 to 200 BPM.', 'Faster', 'Start or stop', 'Slower'],
+    morse: ['Peach', 'Look up a letter or number and hear it in Morse code.', 'Next letter', 'Play it', 'Previous letter']
+  };
+  const CATS = { Tools: 'Handy little helpers, and tests for parts you add.', Games: 'Quick games for a small screen.', Timers: 'Keep the app open while it runs.', Sound: 'Better with a buzzer on your board.', Other: '' };
+  const HIDDEN = ['testtouch'];  // developer test, not for visitors
+
+  // ---------- The board's screen: a 128x64 one-bit picture in the 20 firmware themes ----------
+  const FONT = '000000000000005F00000007000700147F147F14242A7F2A12231308646236495620500008070300001C2241000041221C002A1C7F1C2A08083E080800807030000808080808000060600020100804023E5149453E00427F400072494949462141494D331814127F1027454545393C4A49493141211109073649494936464949291E0000140000004034000000081422411414141414004122140802015909063E415D594E7C1211127C7F494949363E414141227F4141413E7F494949417F090909013E414151737F0808087F00417F41002040413F017F081422417F404040407F021C027F7F0408107F3E4141413E7F090909063E4151215E7F09192946264949493203017F01033F4040403F1F2040201F3F4038403F631408146303047804036159494D43007F4141410204081020004141417F04020102044040404040000307080020545478407F284444383844444428384444287F385454541800087E090218A4A49C787F0804047800447D40002040403D007F1028440000417F40007C047804787C080404783844444438FC1824241818242418FC7C08040408485454542404043F44243C4040207C1C2040201C3C4030403C44281028444C9090907C4464544C440008364100000077000000413608000201020402';
+  const NAMES = 'Mono Cyan Green Amber Pink Blue Mint Ocean Sunset Violet Gold Coral Ice Lime Lavender Fuchsia Ruby Peach Neon Steel'.split(' ');
+  const FG = [0xFFFF, 0x07FF, 0x07E0, 0xFD20, 0xF81F, 0x5D9F, 0x8FF8, 0x6E9F, 0xFCEC, 0xC3FF, 0xFE8C, 0xFBED, 0xBF5F, 0xB7EB, 0xD5FF, 0xFAFC, 0xFA6D, 0xFE14, 0x3FE2, 0xCEBC];
+  const BG = [0x0000, 0x000F, 0x0200, 0x2100, 0x2008, 0x0010, 0x00C2, 0x08C5, 0x2861, 0x1845, 0x18C0, 0x2842, 0x08A4, 0x1101, 0x1065, 0x2044, 0x2822, 0x28A2, 0x0040, 0x08A3];
+  const AC = [0xFFFF, 0xFFE0, 0xB7EB, 0xFFE0, 0xD5FF, 0x07FF, 0xFFE0, 0xFFFF, 0xF81F, 0xFFE0, 0xFFFF, 0xFFE0, 0xFFFF, 0xFFFF, 0xFFE0, 0x07FF, 0xFFE0, 0xFFFF, 0x07FF, 0xFFE0];
+  const rgba = c => (255 << 24 | ((c & 31) * 255 / 31 | 0) << 16 | ((c >> 5 & 63) * 255 / 63 | 0) << 8 | (c >> 11) * 255 / 31 | 0) >>> 0;
+
+  function Screen(canvas) {
+    const g = canvas.getContext('2d'), W = 128, H = 64;
+    const bits = new Uint8Array(W * H), shown = new Uint8Array(W * H).fill(2);
+    const img = g.createImageData(640, 448), px = new Uint32Array(img.data.buffer);
+    let theme = 0;
+    const dot = (x, y, v = 1) => { x = Math.trunc(x); y = Math.trunc(y); if (x >= 0 && y >= 0 && x < W && y < H) bits[y * W + x] = v; };
+    const fill = (x, y, w, h, v = 1) => { x = Math.trunc(x); y = Math.trunc(y); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) dot(x + i, y + j, v); };
+    const s = {
+      dot, fill,
+      frame(x, y, w, h) { fill(x, y, w, 1); fill(x, y + h - 1, w, 1); fill(x, y, 1, h); fill(x + w - 1, y, 1, h); },
+      line(x, y, x1, y1) {
+        const dx = Math.abs(x1 - x), dy = -Math.abs(y1 - y), sx = x < x1 ? 1 : -1, sy = y < y1 ? 1 : -1;
+        for (let e = dx + dy, n = 0; n < 400; n++) { dot(x, y); if (x === x1 && y === y1) break; const f = 2 * e; if (f >= dy) { e += dy; x += sx; } if (f <= dx) { e += dx; y += sy; } }
+      },
+      circle(cx, cy, r, solid) {  // same midpoint circle as Adafruit GFX
+        let f = 1 - r, dx = 1, dy = -2 * r, x = 0, y = r;
+        const put = (a, b) => { if (solid) { fill(cx - a, cy + b, 2 * a + 1, 1); fill(cx - a, cy - b, 2 * a + 1, 1); } else for (const [i, j] of [[a, b], [-a, b], [a, -b], [-a, -b]]) dot(cx + i, cy + j); };
+        put(0, r); put(r, 0);
+        while (x < y) { if (f >= 0) { y--; dy += 2; f += dy; } x++; dx += 2; f += dx; put(x, y); put(y, x); }
+      },
+      text(x, y, size, str) {  // wraps at the right edge
+        let cx = x, cy = y;
+        for (const ch of String(str)) {
+          if (ch === '\n') { cx = 0; cy += 8 * size; continue; }
+          if (ch === '\r') continue;
+          if (cx + 6 * size > W) { cx = 0; cy += 8 * size; }
+          const k = (ch.charCodeAt(0) - 32) * 10;
+          if (k >= 0 && k < FONT.length) for (let c = 0; c < 5; c++) {
+            const col = parseInt(FONT.substr(k + c * 2, 2), 16);
+            for (let r = 0; r < 8; r++) if (col >> r & 1) fill(cx + c * size, cy + r * size, size, size);
+          }
+          cx += 6 * size;
+        }
+      },
+      clear() { bits.fill(0); },
+      theme(i) { theme = i; shown.fill(2); },
+      show() {  // like the firmware, only repaints when the picture changed
+        let same = true;
+        for (let i = 0; i < bits.length; i++) if (bits[i] !== shown[i]) { same = false; break; }
+        if (same) return;
+        shown.set(bits);
+        const f = rgba(FG[theme]), b = rgba(BG[theme]), a = rgba(AC[theme]);
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const c = bits[y * W + x] ? (y < 9 ? a : f) : b;
+          for (let j = 0; j < 7; j++) px.fill(c, (y * 7 + j) * 640 + x * 5, (y * 7 + j) * 640 + x * 5 + 5);
+        }
+        g.putImageData(img, 0, 0);
+        if (canvas.height > 448) { g.fillStyle = '#000'; g.fillRect(0, 448, 640, 32); g.fillStyle = '#7b7d7b'; g.beginPath(); g.roundRect(280, 460, 80, 8, 4); g.fill(); }
       }
     };
-    const store = k => 'oledos:' + id + ':' + k;
-    const syncGet = url => {
-      try { const r = new XMLHttpRequest(); r.open('GET', url, false); r.send(); return r.status === 200 ? r.responseText.slice(0, 1000) : ''; }
-      catch (e) { return ''; }
-    };
-    const now = () => new Date();
-    return {
-      text: (x, y, size, s) => wrapText(x, y, size || 1, s),
-      ctext: (y, size, s) => { size = size || 1; s = String(s); wrapText(Math.max(0, Math.floor((W - s.length * cell(size)) / 2)), y, size, s); },
-      rect: (x, y, w, h, fill) => { ctx.fillStyle = px; ctx.strokeStyle = px; ctx.lineWidth = 1; if (fill) ctx.fillRect(x, y, w, h); else ctx.strokeRect(x + .5, y + .5, w - 1, h - 1); },
-      clear: (x, y, w, h) => { ctx.fillStyle = bg; ctx.fillRect(x, y, w, h); },
-      line: (a, b, c, d) => { ctx.strokeStyle = px; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(a + .5, b + .5); ctx.lineTo(c + .5, d + .5); ctx.stroke(); },
-      dot: (x, y) => { ctx.fillStyle = px; ctx.fillRect(x, y, 1, 1); },
-      circle: (x, y, r, fill) => { ctx.beginPath(); ctx.arc(x + .5, y + .5, r, 0, 6.2832); ctx.fillStyle = px; ctx.strokeStyle = px; if (fill) ctx.fill(); else ctx.stroke(); },
-      str: n => String(Math.trunc(Number(n) || 0)),
-      num: s => parseInt(s, 10) || 0,
+    return s;
+  }
+
+  // ---------- Buzzer ----------
+  let audio = null, tone = null;
+  const quiet = () => { if (tone) { try { tone.stop(); } catch {} tone = null; } };
+  function buzz(freq, ms) {
+    quiet();
+    if (!(freq > 0 && ms > 0)) return;
+    try {
+      audio = audio || new AudioContext();
+      if (audio.state === 'suspended') audio.resume();
+      const o = audio.createOscillator(), v = audio.createGain();
+      o.type = 'square'; o.frequency.value = freq; v.gain.value = .04;
+      o.connect(v).connect(audio.destination); o.start(); o.stop(audio.currentTime + Math.min(ms, 5000) / 1000); tone = o;
+    } catch {}
+  }
+
+  // ---------- Running an app: the same functions it gets on the board ----------
+  function Run(app, screen, opt = {}) {
+    const key = 'oledos:' + app.id + ':v', now = () => new Date();
+    const api = {
+      text: (x, y, n, s) => screen.text(x, y, n || 1, s),
+      ctext: (y, n, s) => screen.text(Math.max(0, Math.floor((128 - String(s).length * 6 * (n || 1)) / 2)), y, n || 1, s),
+      rect: (x, y, w, h, f) => f ? screen.fill(x, y, w, h) : screen.frame(x, y, w, h),
+      clear: (x, y, w, h) => screen.fill(x, y, w, h, 0),
+      line: (a, b, c, d) => screen.line(Math.trunc(a), Math.trunc(b), Math.trunc(c), Math.trunc(d)),
+      dot: (x, y) => screen.dot(x, y),
+      circle: (x, y, r, f) => screen.circle(Math.trunc(x), Math.trunc(y), Math.trunc(r), f),
+      str: n => String(Math.trunc(Number(n) || 0)), num: s => parseInt(s, 10) || 0,
       find: (s, t) => String(s).indexOf(String(t)),
       sub: (s, i, n) => String(s).substr(Math.max(0, i), Math.max(0, Math.min(n, 159))),
-      lines: s => { let l = 1, c = 0; for (const ch of String(s)) { if (ch === '\n') { l++; c = 0; } else if (ch !== '\r') { if (++c > 21) { l++; c = 1; } } } return l; },
-      div: (a, b) => (b ? Math.trunc(a / b) : 0),
-      mod: (a, b) => (b ? a % b : 0),
+      lines: s => { let l = 1, c = 0; for (const ch of String(s)) { if (ch === '\n') { l++; c = 0; } else if (ch !== '\r' && ++c > 21) { l++; c = 1; } } return l; },
+      div: (a, b) => b ? Math.trunc(a / b) : 0, mod: (a, b) => b ? a % b : 0,
       ms: () => Math.floor(performance.now()) & 0x3fffffff,
-      timeok: () => 1,
-      hour: () => now().getHours(), minute: () => now().getMinutes(), second: () => now().getSeconds(),
-      wifi: () => 1,
-      http: url => syncGet(url),
-      server: () => location.origin,
-      save: s => { try { localStorage.setItem(store('v'), String(s).slice(0, 159)); } catch (e) {} },
-      load: () => { try { return localStorage.getItem(store('v')) || ''; } catch (e) { return ''; } },
-      knob: () => getKnob(),
-      beep: () => {},
-      exit: () => {},
+      timeok: () => 1, hour: () => now().getHours(), minute: () => now().getMinutes(), second: () => now().getSeconds(),
+      wifi: () => 1, server: () => location.origin,
+      http: url => { try { const r = new XMLHttpRequest(); r.open('GET', url, false); r.send(); return r.status === 200 ? r.responseText.slice(0, 1000) : ''; } catch { return ''; } },
+      save: s => { try { localStorage.setItem(key, String(s).slice(0, 159)); } catch {} },
+      load: () => { try { return localStorage.getItem(key) || ''; } catch { return ''; } },
+      knob: () => opt.knob ? opt.knob() : 512,
+      beep: (f, ms) => { if (opt.sound && opt.sound()) buzz(f, ms); },
+      exit: () => {}
     };
-  }
-
-  function loadApp(code, api) {
-    const names = Object.keys(api);
-    const body = code + '\n;return { draw: typeof draw === "function" ? draw : null, tap: typeof tap === "function" ? tap : null, hold: typeof hold === "function" ? hold : null, prev: typeof prev === "function" ? prev : null };';
-    return new Function(...names, body)(...names.map(n => api[n]));
-  }
-
-  function describe(code) {
-    const lines = code.split('\n').slice(1);
-    const out = [];
-    for (const l of lines) { if (l.startsWith('//')) out.push(l.replace(/^\/\/\s?/, '')); else break; }
-    return out.join(' ').trim();
-  }
-
-  function card(entry, code) {
-    const el = document.createElement('article');
-    el.className = 'card';
-    const desc = describe(code) || 'No description yet.';
-    el.innerHTML =
-      '<div class="screen"><canvas width="128" height="64"></canvas></div>' +
-      '<div class="head"><h3></h3><span class="ver"></span></div>' +
-      '<p class="desc"></p>' +
-      '<div class="ctl"><button data-k="tap">Tap</button><button data-k="hold">Hold</button><button data-k="prev">D6</button>' +
-      '<label class="knob">knob <input type="range" min="0" max="1023" value="512" aria-label="Knob"></label></div>' +
-      '<div class="links"><a data-dl download>Download .js</a><a data-raw target="_blank" rel="noopener">Open raw</a></div>' +
-      '<details><summary>View code</summary><pre></pre></details>';
-    el.querySelector('h3').textContent = entry.name;
-    el.querySelector('.ver').textContent = 'v' + entry.ver + ' · ' + entry.id;
-    el.dataset.cat = entry.cat || 'Other';
-    el.querySelector('.desc').textContent = desc;
-    el.querySelector('pre').textContent = code;
-    const href = 'apps/' + entry.id + '.js';
-    el.querySelector('[data-dl]').href = href; el.querySelector('[data-dl]').setAttribute('download', entry.id + '.js');
-    el.querySelector('[data-raw]').href = href;
-
-    const canvas = el.querySelector('canvas');
-    const ctx = canvas.getContext('2d');
-    const knob = el.querySelector('input');
-    const api = makeApi(ctx, entry.id, () => Number(knob.value), null);
-    let app = null, error = '';
-    try { app = loadApp(code, api); } catch (e) { error = String(e.message || e); }
-
-    const frame = () => {
-      ctx.fillStyle = '#04090c'; ctx.fillRect(0, 0, W, H);
-      if (app && app.draw) {
-        try { app.draw(); error = ''; } catch (e) { error = String(e.message || e); }
-      }
-      if (error) { ctx.fillStyle = '#04090c'; ctx.fillRect(0, 54, W, 10); api.text(0, 56, 1, 'ERR ' + error.slice(0, 17)); }
-    };
-    const fire = k => { if (app && app[k]) { try { app[k](); } catch (e) { error = String(e.message || e); } } };
-    el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => fire(b.dataset.k)));
-
-    let visible = false, timer = null;
-    const tick = () => { if (visible) frame(); };
-    new IntersectionObserver(es => {
-      visible = es[0].isIntersecting;
-      if (visible && !timer) timer = setInterval(tick, 80);
-      if (!visible && timer) { clearInterval(timer); timer = null; }
-    }).observe(el);
-    frame();
-    return el;
-  }
-
-  // One request for everything: catalog.json is built by the server from manifest.txt and apps/.
-  // If it is missing (for example when serving the folder by hand), fall back to loading the files in parallel.
-  async function loadCatalog() {
+    let fns = {}, error = '';
+    const fail = e => { if (!error) console.warn('App ' + app.id + ': ' + e); error = String(e.message || e); };
     try {
-      const r = await fetch('catalog.json');
-      if (r.ok) return (await r.json()).apps;
-    } catch (e) { /* fall through */ }
-    const manifest = await (await fetch('manifest.txt', { cache: 'no-cache' })).text();
-    const entries = manifest.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
-      const p = l.split('|').map(s => s.trim()); return { id: p[0], name: p[1] || p[0], ver: p[2] || '1', cat: p[3] || 'Other' };
-    }).filter(e => /^[a-z0-9]+$/.test(e.id));
-    const apps = await Promise.all(entries.map(async e => {
-      try { return Object.assign(e, { code: await (await fetch('apps/' + e.id + '.js')).text() }); } catch (err) { return null; }
+      const names = Object.keys(api), pick = ['draw', 'tap', 'hold', 'prev'].map(n => `${n}: typeof ${n} === "function" ? ${n} : null`).join(',');
+      fns = new Function(...names, app.code + '\n;return {' + pick + '};')(...names.map(n => api[n]));
+    } catch (e) { fail(e); }
+    const call = k => { if (fns[k]) try { fns[k](); } catch (e) { fail(e); } };
+    const r = {
+      frame() { screen.clear(); call('draw'); if (error) { screen.fill(0, 54, 128, 10, 0); screen.text(0, 56, 1, 'ERR ' + error.slice(0, 17)); } screen.show(); },
+      press(k) { call(k); r.frame(); },
+      error: () => error
+    };
+    r.frame();
+    return r;
+  }
+
+  // Tap, hold (0.6 s) and swipe left on a screen, as on the touchscreen
+  function touch(canvas, press) {
+    let x0 = 0, t = 0, on = false;
+    const end = () => { on = false; clearTimeout(t); };
+    canvas.addEventListener('pointerdown', e => {
+      if (e.button) return;
+      x0 = e.clientX; on = true; clearTimeout(t);
+      try { canvas.setPointerCapture(e.pointerId); } catch {}
+      t = setTimeout(() => { if (on) { on = false; press('hold'); } }, 600);
+    });
+    canvas.addEventListener('pointermove', e => {
+      const d = e.clientX - x0;
+      if (on && Math.abs(d) > canvas.clientWidth * .094) { end(); if (d < 0) press('prev'); }
+    });
+    canvas.addEventListener('pointerup', () => { if (on) { end(); press('tap'); } });
+    canvas.addEventListener('pointercancel', end);
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+    canvas.addEventListener('keydown', e => {
+      const k = { ' ': 'tap', Enter: 'hold', ArrowLeft: 'prev' }[e.key];
+      if (k) { e.preventDefault(); if (!e.repeat) press(k); }
+    });
+  }
+  const pads = (box, press) => box.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) press(b.dataset.k); });
+
+  // ---------- App list ----------
+  // catalog.json is built by the server from manifest.txt and apps/. Without it, load the files one by one.
+  async function load() {
+    try { const r = await fetch('catalog.json'); if (r.ok) return (await r.json()).apps; } catch {}
+    const r = await fetch('manifest.txt', { cache: 'no-cache' });
+    if (!r.ok) throw new Error('no app list');
+    const list = (await r.text()).split('\n').map(l => l.trim().split('|').map(s => s.trim())).filter(p => /^[a-z0-9]+$/.test(p[0]));
+    const apps = await Promise.all(list.map(async ([id, name, ver, cat]) => {
+      const f = await fetch('apps/' + id + '.js').catch(() => null);
+      return f && f.ok ? { id, name: name || id, ver: ver || '1', cat, code: await f.text() } : null;
     }));
     return apps.filter(Boolean);
   }
-
-  // Apps are grouped into the categories used by the Store, in the same order.
-  const CATS = ['Tools', 'Games', 'Timers', 'Sound', 'Other'];
-
-  function render(apps) {
-    grid.innerHTML = '';
-    const groups = new Map();
-    for (const a of apps) {
-      a.cat = CATS.includes(a.cat) ? a.cat : 'Other';
-      if (!groups.has(a.cat)) groups.set(a.cat, []);
-      groups.get(a.cat).push(a);
-    }
-    const order = CATS.filter(c => groups.has(c));
-    if (order.length < 2) {  // only one category: no chips or headings needed
-      for (const a of groups.get(order[0])) grid.appendChild(card(a, a.code));
-      return;
-    }
-    const nav = document.getElementById('cats');
-    nav.innerHTML = '';
-    const chips = [];
-    const heads = [];
-    for (const c of order) {
-      const h = document.createElement('h2');
-      h.className = 'sec';
-      h.dataset.cat = c;
-      h.textContent = c + ' · ' + groups.get(c).length;
-      grid.appendChild(h);
-      heads.push(h);
-      for (const a of groups.get(c)) grid.appendChild(card(a, a.code));
-    }
-    const apply = cat => {
-      for (const h of heads) h.style.display = !cat || h.dataset.cat === cat ? '' : 'none';
-      for (const el of grid.children) {
-        if (el.classList.contains('sec')) continue;
-        el.style.display = !cat || el.dataset.cat === cat ? '' : 'none';
-      }
-      for (const b of chips) b.setAttribute('aria-pressed', String(b.dataset.cat === cat));
-    };
-    const addChip = (label, cat) => {
-      const b = document.createElement('button');
-      b.className = 'chip';
-      b.textContent = label;
-      b.dataset.cat = cat;
-      b.setAttribute('aria-pressed', String(cat === ''));
-      b.addEventListener('click', () => apply(cat));
-      nav.appendChild(b);
-      chips.push(b);
-    };
-    addChip('All', '');
-    for (const c of order) addChip(c, c);
+  function info(a) {
+    const i = INFO[a.id] || [];
+    let note = [];
+    for (const l of a.code.split('\n').slice(1)) { if (l.startsWith('//')) note.push(l.replace(/^\/\/\s?/, '')); else break; }
+    return { theme: Math.max(0, NAMES.indexOf(i[0] || 'Blue')), desc: i[1] || note.join(' ').trim() || 'A new app for your board.', tap: i[2], hold: i[3], prev: i[4], need: i[5], level: { waterlevel: 260, knobtest: 96 }[a.id] || 512, d6: /'[^'\n]*\bD6\b/.test(a.code), prev2: /\blet prev\b/.test(a.code), knob: i[6] || (/\bknob\(/.test(a.code) ? 'Knob' : '') };
   }
 
-  async function main() {
-    let apps;
-    try { apps = await loadCatalog(); }
-    catch (e) { grid.innerHTML = '<p class="err">Could not load the app list.</p>'; return; }
-    if (!apps.length) { grid.innerHTML = '<p>No apps yet.</p>'; return; }
-    render(apps);
+  // ---------- Page ----------
+  const W = ['#ffd400', '#fff', '#ff4d4d', '#7a3b12', '#111', '#0044ff', '#b9bdc9', '#b06cff', '#19c3ff', '#0a9b4c'];
+  $('wires').innerHTML = W.map((c, i) => `<path stroke="${c}" d="M806 ${98 + i * 32}C${960 + i * 9} ${98 + i * 32} ${900 + i * 14} ${420 + i * 10} ${1010 + i * 16} 760"/>`).join('');
+  $('pins').innerHTML = W.map((c, i) => `<rect x="792" y="${88 + i * 32}" width="44" height="20" rx="3" fill="#15171d"/><rect x="792" y="${88 + i * 32}" width="44" height="5" rx="2" fill="#3a3f4c"/>`).join('');
+  $('d-theme').innerHTML = NAMES.map((n, i) => `<option value="${i}">${n}</option>`).join('');
+
+  let sound = true, hero = null, open = null, heroSeen = true;
+  const live = new Set();  // card previews on screen
+
+  function card(a) {
+    const el = document.createElement('button');
+    el.className = 'app'; el.type = 'button';
+    el.innerHTML = '<canvas width="640" height="448" aria-hidden="true"></canvas><b></b><span></span>';
+    el.querySelector('b').textContent = a.name;
+    el.querySelector('span').textContent = a.info.desc;
+    const s = Screen(el.firstChild);
+    s.theme(a.info.theme);
+    let run = null;
+    new IntersectionObserver(es => {
+      if (es[es.length - 1].isIntersecting) { run = run || Run(a, s, { knob: () => a.info.level }); live.add(run); } else live.delete(run);
+    }, { rootMargin: '200px' }).observe(el);
+    el.onclick = () => show(a);
+    return el;
   }
-  main();
-})();
+
+  function show(a) {
+    const i = a.info, s = show.screen = show.screen || Screen($('d-screen'));
+    quiet();
+    $('d-name').textContent = $('d-pick').textContent = a.name;
+    $('d-desc').textContent = i.desc;
+    $('d-cat').textContent = a.cat;
+    $('d-need').textContent = i.need || ''; $('d-need').hidden = !i.need;
+    $('d-how').innerHTML = '';
+    for (const [n, t] of [['Tap', i.tap], ['Hold', i.hold], ['Swipe left', i.prev]]) if (t) {
+      const d = document.createElement('div'); d.innerHTML = `<dt>${n}</dt><dd></dd>`; d.lastChild.textContent = t; $('d-how').append(d);
+    }
+    $('d-d6').hidden = !i.d6;
+    $('d-ver').textContent = 'Version ' + a.ver;
+    $('d-dl').href = 'apps/' + a.id + '.js'; $('d-dl').download = a.id + '.js';
+    $('d-code').textContent = a.code; document.querySelector('.src').open = false;
+    $('d-knobrow').hidden = !i.knob;
+    $('d-knobname').textContent = i.knob; $('d-knob').value = a.id === 'waterlevel' ? 260 : 512;
+    document.querySelector('#d-pads [data-k=prev]').hidden = !i.prev2;
+    $('d-theme').value = i.theme; s.theme(i.theme);
+    $('d-screen').setAttribute('aria-label', a.name + ' running. Space taps, Enter holds, left arrow swipes left.');
+    open = Run(a, s, { sound: () => sound, knob: () => Number($('d-knob').value) });
+    if (!$('dlg').open) $('dlg').showModal();
+    $('dlg').scrollTop = 0;
+    history.replaceState(null, '', '#' + a.id);
+  }
+  touch($('d-screen'), k => open && open.press(k));
+  pads($('d-pads'), k => open && open.press(k));
+  $('d-theme').onchange = e => { show.screen.theme(Number(e.target.value)); open.frame(); };
+  $('d-sound').onclick = e => { sound = !sound; if (!sound) quiet(); e.target.textContent = sound ? 'Sound on' : 'Sound off'; e.target.setAttribute('aria-pressed', String(sound)); };
+  $('d-close').onclick = () => $('dlg').close();
+  $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
+  $('dlg').addEventListener('close', () => { if ($('dlg').open) return; open = null; quiet(); history.replaceState(null, '', location.pathname + location.search); });
+
+  function start(apps) {
+    const tour = ['bounce', 'lanedodge', 'dice', 'breathe', 'reaction', 'metronome', 'morse'].map(id => apps.find(a => a.id === id)).filter(Boolean);
+    if (!tour.length) tour.push(...apps);
+    const s = Screen($('dev'));
+    let n = 0;
+    const put = () => {
+      const a = tour[n % tour.length], t = a.info;
+      quiet(); s.theme(t.theme);
+      $('nowname').textContent = a.name;
+      $('nowhow').textContent = [['Tap', t.tap], ['Hold', t.hold], ['Swipe left', t.prev]].filter(x => x[1]).map(([k, v]) => k + ': ' + v.toLowerCase()).join('. ') + (t.d6 ? '. D6 means swipe left.' : '.');
+      $('dev').setAttribute('aria-label', a.name + ' running. Space taps, Enter holds, left arrow swipes left.');
+      hero = Run(a, s, { sound: () => sound });
+    };
+    put();
+    $('next').onclick = () => { n++; put(); };
+    touch($('dev'), k => hero.press(k));
+    pads($('devpads'), k => hero.press(k));
+    new IntersectionObserver(es => { heroSeen = es[es.length - 1].isIntersecting; }).observe($('dev'));
+
+    const list = $('list');
+    list.innerHTML = '';
+    for (const c of Object.keys(CATS)) {
+      const these = apps.filter(a => a.cat === c);
+      if (!these.length) continue;
+      const sec = document.createElement('section');
+      sec.className = 'cat';
+      sec.innerHTML = `<div><h2>${c}</h2><p>${CATS[c]}</p></div><div class="grid"></div>`;
+      sec.lastChild.append(...these.map(card));
+      list.append(sec);
+    }
+    setInterval(() => {  // 25 frames a second, like the board
+      if (document.hidden) return;
+      if (open) { open.frame(); return; }
+      if (heroSeen) hero.frame();
+      for (const r of live) r.frame();
+    }, 40);
+    const linked = () => { const a = apps.find(x => '#' + x.id === location.hash); if (a) show(a); };
+    addEventListener('hashchange', linked);
+    linked();
+  }
+
+  load().then(all => {
+    const apps = all.filter(a => !HIDDEN.includes(a.id));
+    for (const a of apps) { if (!(a.cat in CATS)) a.cat = 'Other'; a.info = info(a); }
+    if (!apps.length) { $('list').innerHTML = '<p class="msg">There are no apps on this server yet.</p>'; return; }
+    start(apps);
+  }).catch(() => { $('list').innerHTML = '<p class="msg">The app list did not load. Check your connection and reload the page.</p>'; });
+}
 </script>
 </body>
 </html>
