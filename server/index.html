@@ -213,7 +213,6 @@ pre{margin:0 0 24px;overflow:auto;max-height:420px;background:var(--dark);color:
     stopwatch: ['Ice', 'A simple stopwatch with tenths of a second.', 'Start or stop', 'Reset'],
     notes: ['Gold', 'Shows a text file from your app server on the board.', 'Down one line', 'Reload', 'Up one line', '', 'Knob'],
     calculator: ['Steel', 'Add, subtract, multiply and divide, with decimals.', 'Next key', 'Press the selected key', 'Previous key'],
-    knobtest: ['Neon', 'Shows the position of a knob as a number and a bar.', 'Sound on or off', 'Reset the lowest and highest', '', 'Needs a potentiometer on pin A0.', 'Knob'],
     waterlevel: ['Ocean', 'Shows how deep a water sensor is and can beep when it is nearly full.', 'Alarm on or off', 'Set the current depth as 100%', '', 'Needs a water level sensor on pin A0.', 'Water'],
     bounce: ['Green', 'Move the paddle and keep the ball up.', 'Move right', 'Start', 'Move left'],
     dice: ['Coral', 'Rolls one or two dice, from D4 to D20.', 'Roll', 'Change the dice', 'One or two dice'],
@@ -227,8 +226,7 @@ pre{margin:0 0 24px;overflow:auto;max-height:420px;background:var(--dark);color:
     metronome: ['Fuchsia', 'A steady beat from 40 to 200 BPM.', 'Faster', 'Start or stop', 'Slower'],
     morse: ['Peach', 'Look up a letter or number and hear it in Morse code.', 'Next letter', 'Play it', 'Previous letter']
   };
-  const CATS = { Tools: 'Handy little helpers, and tests for parts you add.', Games: 'Quick games for a small screen.', Timers: 'Keep the app open while it runs.', Sound: 'Better with a buzzer on your board.', Other: '' };
-  const HIDDEN = ['testtouch'];  // developer test, not for visitors
+  const CATS = { Tools: 'Handy little helpers for every day.', Games: 'Quick games for a small screen.', Timers: 'Keep the app open while it runs.', Sound: 'Better with a buzzer on your board.', Other: '' };
 
   // ---------- The board's screen: a 128x64 one-bit picture in the 20 firmware themes ----------
   const FONT = '000000000000005F00000007000700147F147F14242A7F2A12231308646236495620500008070300001C2241000041221C002A1C7F1C2A08083E080800807030000808080808000060600020100804023E5149453E00427F400072494949462141494D331814127F1027454545393C4A49493141211109073649494936464949291E0000140000004034000000081422411414141414004122140802015909063E415D594E7C1211127C7F494949363E414141227F4141413E7F494949417F090909013E414151737F0808087F00417F41002040413F017F081422417F404040407F021C027F7F0408107F3E4141413E7F090909063E4151215E7F09192946264949493203017F01033F4040403F1F2040201F3F4038403F631408146303047804036159494D43007F4141410204081020004141417F04020102044040404040000307080020545478407F284444383844444428384444287F385454541800087E090218A4A49C787F0804047800447D40002040403D007F1028440000417F40007C047804787C080404783844444438FC1824241818242418FC7C08040408485454542404043F44243C4040207C1C2040201C3C4030403C44281028444C9090907C4464544C440008364100000077000000413608000201020402';
@@ -389,7 +387,7 @@ pre{margin:0 0 24px;overflow:auto;max-height:420px;background:var(--dark);color:
     const i = INFO[a.id] || [];
     let note = [];
     for (const l of a.code.split('\n').slice(1)) { if (l.startsWith('//')) note.push(l.replace(/^\/\/\s?/, '')); else break; }
-    return { theme: Math.max(0, NAMES.indexOf(i[0] || 'Blue')), desc: i[1] || note.join(' ').trim() || 'A new app for your board.', tap: i[2], hold: i[3], prev: i[4], need: i[5], level: { waterlevel: 260, knobtest: 96 }[a.id] || 512, d6: /'[^'\n]*\bD6\b/.test(a.code), prev2: /\blet prev\b/.test(a.code), knob: i[6] || (/\bknob\(/.test(a.code) ? 'Knob' : '') };
+    return { theme: Math.max(0, NAMES.indexOf(i[0] || 'Blue')), desc: i[1] || note.join(' ').trim() || 'A new app for your board.', tap: i[2], hold: i[3], prev: i[4], need: i[5], level: a.id === 'waterlevel' ? 260 : 512, d6: /'[^'\n]*\bD6\b/.test(a.code), prev2: /\blet prev\b/.test(a.code), knob: i[6] || (/\bknob\(/.test(a.code) ? 'Knob' : '') };
   }
 
   // ---------- Page ----------
@@ -492,7 +490,7 @@ pre{margin:0 0 24px;overflow:auto;max-height:420px;background:var(--dark);color:
   }
 
   load().then(all => {
-    const apps = all.filter(a => !HIDDEN.includes(a.id));
+    const apps = all;
     for (const a of apps) { if (!(a.cat in CATS)) a.cat = 'Other'; a.info = info(a); }
     if (!apps.length) { $('list').innerHTML = '<p class="msg">There are no apps on this server yet.</p>'; return; }
     start(apps);
